@@ -1,0 +1,268 @@
+diff --git a/bsnes/sfc/ppu-fast/ppu.cpp b/bsnes/sfc/ppu-fast/ppu.cpp
+index 718a633..08b85d0 100644
+--- a/bsnes/sfc/ppu-fast/ppu.cpp
++++ b/bsnes/sfc/ppu-fast/ppu.cpp
+@@ -24,7 +24,11 @@ auto PPU::hires() const -> bool { return latch.hires; }
+ auto PPU::hd() const -> bool { return latch.hd; }
+ auto PPU::ss() const -> bool { return latch.ss; }
+ #undef ppu
++#if defined(VUVO_SD_ONLY)
++auto PPU::hdScale() const -> uint { return 1; }
++#else
+ auto PPU::hdScale() const -> uint { return configuration.hacks.ppu.mode7.scale; }
++#endif
+ auto PPU::hdPerspective() const -> bool { return configuration.hacks.ppu.mode7.perspective; }
+ auto PPU::hdSupersample() const -> bool { return configuration.hacks.ppu.mode7.supersample; }
+ auto PPU::hdMosaic() const -> bool { return configuration.hacks.ppu.mode7.mosaic; }
+@@ -34,7 +38,11 @@ auto PPU::noVRAMBlocking() const -> bool { return configuration.hacks.ppu.noVRAM
+ #define ppu ppufast
+ 
+ PPU::PPU() {
++  #if defined(VUVO_SD_ONLY)
++  output = new uint16_t[1024 * 960]();  //power() clears 1024 * 960; rows are 1024 apart
++  #else
+   output = new uint16_t[2304 * 2160]();
++  #endif
+ 
+   for(uint l : range(16)) {
+     lightTable[l] = new uint16_t[32768];
+diff --git a/bsnes/sfc/ppu-fast/ppu.hpp b/bsnes/sfc/ppu-fast/ppu.hpp
+index 2ef93c4..681c774 100644
+--- a/bsnes/sfc/ppu-fast/ppu.hpp
++++ b/bsnes/sfc/ppu-fast/ppu.hpp
+@@ -335,8 +335,13 @@ public:
+     ObjectItem items[128];  //32 on real hardware
+     ObjectTile tiles[128];  //34 on real hardware; 1024 max (128 * 64-width tiles)
+ 
++    #if defined(VUVO_SD_ONLY)  //VuvoRetro: HD mode 7 is never enabled
++    Pixel above[256];
++    Pixel below[256];
++    #else
+     Pixel above[256 * 9 * 9];
+     Pixel below[256 * 9 * 9];
++    #endif
+ 
+     bool windowAbove[256];
+     bool windowBelow[256];
+diff --git a/bsnes/sfc/smp/hle.cpp b/bsnes/sfc/smp/hle.cpp
+new file mode 100644
+index 0000000..e86c7b6
+--- /dev/null
++++ b/bsnes/sfc/smp/hle.cpp
+@@ -0,0 +1,80 @@
++//VuvoRetro (GPLv3, part of the bsnes changes in legal/SNES.md): boot program replacement.
++//The 64-byte SPC700 boot ROM is not distributed. When the SPC700 starts at, or a game jumps
++//back into, $ffc0-$ffff while the boot ROM is mapped, this follows the documented upload
++//protocol instead of running ROM code: clear $01-$ef, announce $aa/$bb on ports 0/1, wait
++//for $cc, receive blocks (index on port 0, data on port 1, echo the index), and jump to the
++//address from ports 2/3 when port 1 is zero. Timers and the DSP keep running while it waits.
++
++auto SMP::hleEnter() -> void {
++  r.s = 0xef;
++  if(r.pc.w == 0xffc0) {
++    for(uint address = 0x01; address <= 0xef; address++) writeRAM(address, 0x00);
++    hle.delay = 240;  //roughly the time the clear loop takes, in 10-cycle steps
++    hle.phase = 1;
++  } else {
++    hle.delay = 0;
++    hle.phase = 2;
++    synchronizeCPU();
++    io.cpu0 = 0xaa;
++    io.cpu1 = 0xbb;
++  }
++}
++
++auto SMP::hleStep() -> void {
++  //one polling iteration (compare + branch) of idle cycles
++  for(uint n = 0; n < 5; n++) { step(2); stepTimers(2); }  //DSP and timers advance as in the ROM loop
++  if(hle.phase == 1) {
++    if(--hle.delay) return;
++    hle.phase = 2;
++    synchronizeCPU();
++    io.cpu0 = 0xaa;
++    io.cpu1 = 0xbb;
++    return;
++  }
++  synchronizeCPU();
++  uint8 token = io.apu0;
++  if(hle.phase == 2) {
++    if(token == 0xcc) hleCommand(token);
++    return;
++  }
++  if(hle.phase == 4 && token == hle.ack) return;
++  uint8 expected = hle.phase == 3 ? 0 : uint8(hle.ack + 1);
++  if(token == expected) {
++    //the ROM reads the data port a few cycles after the index port; a 16-bit CPU store may
++    //still be writing the second byte when the index arrives
++    hleSettle();
++    writeRAM(hle.destination++, io.apu1);
++    hle.phase = 4;
++    io.cpu0 = hle.ack = token;
++    return;
++  }
++  //a forward jump of the index starts a new command; anything else is a stale value
++  if(hle.phase == 3 || uint8(token - expected) >= 128) return;
++  hleCommand(token);
++}
++
++auto SMP::hleSettle() -> void {
++  for(uint n = 0; n < 3; n++) { step(2); stepTimers(2); }
++  synchronizeCPU();
++}
++
++auto SMP::hleCommand(uint8 token) -> void {
++  hleSettle();  //the ROM reads ports 2/3 and 1 after the index, as above
++  hle.destination = io.apu2 | io.apu3 << 8;
++  writeRAM(0x00, hle.destination >> 0);
++  writeRAM(0x01, hle.destination >> 8);
++  io.cpu0 = hle.ack = token;
++  if(io.apu1) {
++    hle.phase = 3;
++    return;
++  }
++  //start the uploaded program the way the boot code leaves the registers
++  hle.phase = 0;
++  r.ya.w = 0;
++  r.x = 0;
++  r.s = 0xef;
++  r.p.n = 0;
++  r.p.z = 1;
++  r.p.p = 0;
++  r.pc.w = hle.destination;
++}
+diff --git a/bsnes/sfc/smp/memory.cpp b/bsnes/sfc/smp/memory.cpp
+index 32af649..8e2e1d7 100644
+--- a/bsnes/sfc/smp/memory.cpp
++++ b/bsnes/sfc/smp/memory.cpp
+@@ -1,5 +1,7 @@
+ auto SMP::readRAM(uint16 address) -> uint8 {
++  #if !defined(VUVO_HLE_IPL)
+   if(address >= 0xffc0 && io.iplromEnable) return iplrom[address & 0x3f];
++  #endif
+   if(io.ramDisable) return 0x5a;  //0xff on mini-SNES
+   return dsp.apuram[address];
+ }
+diff --git a/bsnes/sfc/smp/serialization.cpp b/bsnes/sfc/smp/serialization.cpp
+index caaec3a..a0bb2e5 100644
+--- a/bsnes/sfc/smp/serialization.cpp
++++ b/bsnes/sfc/smp/serialization.cpp
+@@ -26,6 +26,13 @@ auto SMP::serialize(serializer& s) -> void {
+   s.integer(io.cpu2);
+   s.integer(io.cpu3);
+ 
++  #if defined(VUVO_HLE_IPL)
++  s.integer(hle.phase);
++  s.integer(hle.ack);
++  s.integer(hle.destination);
++  s.integer(hle.delay);
++  #endif
++
+   s.integer(io.aux4);
+   s.integer(io.aux5);
+ 
+diff --git a/bsnes/sfc/smp/smp.cpp b/bsnes/sfc/smp/smp.cpp
+index 4002855..860e598 100644
+--- a/bsnes/sfc/smp/smp.cpp
++++ b/bsnes/sfc/smp/smp.cpp
+@@ -7,6 +7,9 @@ SMP smp;
+ #include "io.cpp"
+ #include "timing.cpp"
+ #include "serialization.cpp"
++#if defined(VUVO_HLE_IPL)
++#include "hle.cpp"
++#endif
+ 
+ auto SMP::synchronizeCPU() -> void {
+   if(clock >= 0) scheduler.resume(cpu.thread);
+@@ -24,12 +27,20 @@ auto SMP::Enter() -> void {
+ }
+ 
+ auto SMP::main() -> void {
++  #if defined(VUVO_HLE_IPL)
++  if(!hle.phase && io.iplromEnable && r.pc.w >= 0xffc0) hleEnter();
++  if(hle.phase) return hleStep();
++  #endif
+   if(r.wait) return instructionWait();
+   if(r.stop) return instructionStop();
+   instruction();
+ }
+ 
+ auto SMP::load() -> bool {
++  #if defined(VUVO_HLE_IPL)
++  for(auto& byte : iplrom) byte = 0;
++  return true;
++  #endif
+   if(auto fp = platform->open(ID::System, "ipl.rom", File::Read, File::Required)) {
+     fp->read(iplrom, 64);
+     return true;
+@@ -41,8 +52,13 @@ auto SMP::power(bool reset) -> void {
+   SPC700::power();
+   create(Enter, system.apuFrequency() / 12.0);
+ 
++  #if defined(VUVO_HLE_IPL)
++  r.pc.w = 0xffc0;  //reset vector of the boot program; main() enters the HLE there
++  hle = {};
++  #else
+   r.pc.byte.l = iplrom[62];
+   r.pc.byte.h = iplrom[63];
++  #endif
+ 
+   io = {};
+   timer0 = {};
+diff --git a/bsnes/sfc/smp/smp.hpp b/bsnes/sfc/smp/smp.hpp
+index 4b13dc6..115d4ab 100644
+--- a/bsnes/sfc/smp/smp.hpp
++++ b/bsnes/sfc/smp/smp.hpp
+@@ -20,6 +20,20 @@ struct SMP : Processor::SPC700, Thread {
+ 
+   uint8 iplrom[64];
+ 
++  #if defined(VUVO_HLE_IPL)
++  //VuvoRetro: the boot program ROM is not shipped. hle.cpp follows its upload protocol instead.
++  struct HLE {
++    uint8 phase = 0;  //0 = running program code, 1 = clearing, 2 = ready, 3 = first byte, 4 = stream
++    uint8 ack = 0;
++    uint16 destination = 0;
++    uint16 delay = 0;
++  } hle;
++  auto hleEnter() -> void;
++  auto hleStep() -> void;
++  auto hleSettle() -> void;
++  auto hleCommand(uint8 token) -> void;
++  #endif
++
+ private:
+   struct IO {
+     //timing
+diff --git a/bsnes/sfc/system/system.hpp b/bsnes/sfc/system/system.hpp
+index 4642c1a..99d6e1c 100644
+--- a/bsnes/sfc/system/system.hpp
++++ b/bsnes/sfc/system/system.hpp
+@@ -7,6 +7,8 @@ struct System {
+   inline auto apuFrequency() const -> double { return information.apuFrequency; }
+ 
+   inline auto fastPPU() const -> bool { return hacks.fastPPU; }
++  //VuvoRetro: fixed save-state size, known right after load
++  inline auto serializeSize(bool synchronize) const -> uint { return information.serializeSize[synchronize]; }
+ 
+   auto run() -> void;
+   auto runToSave() -> void;
+diff --git a/nall/intrinsics.hpp b/nall/intrinsics.hpp
+index abe17c2..79994d7 100755
+--- a/nall/intrinsics.hpp
++++ b/nall/intrinsics.hpp
+@@ -84,6 +84,14 @@ namespace nall {
+   constexpr auto platform() -> Platform { return Platform::MacOS; }
+   constexpr auto api() -> API { return API::Posix; }
+   constexpr auto display() -> DisplayServer { return DisplayServer::Quartz; }
++#elif defined(__EMSCRIPTEN__)
++  //VuvoRetro: WebAssembly build (no display, POSIX-like libc)
++  #define PLATFORM_EMSCRIPTEN
++  #define API_POSIX
++  #define DISPLAY_UNKNOWN
++  constexpr auto platform() -> Platform { return Platform::Unknown; }
++  constexpr auto api() -> API { return API::Posix; }
++  constexpr auto display() -> DisplayServer { return DisplayServer::Unknown; }
+ #elif defined(__ANDROID__)
+   #define PLATFORM_ANDROID
+   #define API_POSIX

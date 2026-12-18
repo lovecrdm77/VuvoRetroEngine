@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VuvoRetro Engine (GPL-3.0-or-later): overlay on PPSSPP's manifest. The engine runs only games that
+     the VuvoRetro app hands over, works offline and asks for no camera, microphone, location or network. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- A short buzz under the finger on touch buttons (2026-12-18). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" tools:node="remove" />
+    <uses-permission android:name="archos.permission.FULLSCREEN.FULL" tools:node="remove" />
+    <uses-permission-sdk-23 android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission-sdk-23 android:name="android.permission.TRANSMIT_IR" tools:node="remove" />
+    <uses-permission-sdk-23 android:name="android.permission.CAMERA" tools:node="remove" />
+    <uses-permission-sdk-23 android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+
+    <application
+        android:label="@string/vr_engine_name"
+        android:icon="@mipmap/vr_engine_icon"
+        android:banner="@mipmap/vr_engine_icon"
+        android:allowBackup="false"
+        tools:replace="android:label,android:icon,android:banner,android:allowBackup">
+        <!-- PSP play screen: only started by EngineActivity, never from other apps or the launcher. -->
+        <activity android:name="org.ppsspp.ppsspp.PpssppActivity"
+            android:exported="false"
+            tools:replace="android:exported">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+        <activity android:name="org.ppsspp.ppsspp.ShortcutActivity" tools:node="remove" />
+        <receiver android:name="org.ppsspp.ppsspp.AchievementsHostOverrideReceiver" tools:node="remove" />
+
+        <activity
+            android:name="com.gnsoftech.vuvoretro.engine.EngineActivity"
+            android:exported="true"
+            android:theme="@style/VrEngineDark"
+            android:launchMode="standard">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.gnsoftech.vuvoretro.engine.action.PLAY" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="com.gnsoftech.vuvoretro.engine.PlayerActivity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:theme="@style/VrEnginePlay"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density"
+            android:launchMode="standard" />
+        <!-- Start-screen check of folder games for the VuvoRetro app (callers checked by package). -->
+        <service
+            android:name="com.gnsoftech.vuvoretro.engine.CheckService"
+            android:exported="true" />
+    </application>
+</manifest>

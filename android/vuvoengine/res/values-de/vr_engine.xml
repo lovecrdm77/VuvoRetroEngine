@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vr_engine_about">VuvoRetro Engine startet die Spiele, die du in der App VuvoRetro auswählst. Öffne VuvoRetro und wähle ein Spiel.\n\nFreie Software unter der GNU General Public License 3.0 oder neuer. Engines: PPSSPP (GPL-2.0 oder neuer), bsnes (GPL-3.0 oder neuer), MAME (GPL-2.0 oder neuer), mGBA (MPL-2.0) und weitere, im Quellcode aufgeführt.\nQuellcode: siehe die Seite von VuvoRetro Engine im Store.</string>
+    <string name="vr_engine_unsupported">Diese Engine-Version unterstützt diese Spielart noch nicht.</string>
+</resources>

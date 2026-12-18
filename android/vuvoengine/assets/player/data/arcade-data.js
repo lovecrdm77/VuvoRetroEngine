@@ -1,0 +1,1 @@
+globalThis.RetroMame?.define({"bundle":"catalog","kind":"data","engine":"MAME 0.244","data":{"size":21709596,"sha256":"9f5007b77f0313ecc551a936efe41272c4d985f94604d5d105de9825c3c3ff58"},"gzip":{"size":3839531,"sha256":"6948a26ff2651fb7e591a31391f9c9c5ef0b7c6a97493b14306a2cc56e9a8701"},"parts":2},null);

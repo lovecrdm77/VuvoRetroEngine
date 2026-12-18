@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vr_engine_about">VuvoRetro Engine は、VuvoRetro アプリで選んだゲームを実行します。VuvoRetro を開いてゲームを選んでください。\n\nGNU General Public License 3.0 以降で配布するフリーソフトウェアです。エンジン: PPSSPP (GPL-2.0 以降)、bsnes (GPL-3.0 以降)、MAME (GPL-2.0 以降)、mGBA (MPL-2.0) など。全一覧はソースにあります。\nソースコード: ストアの VuvoRetro Engine ページをご覧ください。</string>
+    <string name="vr_engine_unsupported">このエンジンのバージョンでは、まだこの種類のゲームに対応していません。</string>
+</resources>

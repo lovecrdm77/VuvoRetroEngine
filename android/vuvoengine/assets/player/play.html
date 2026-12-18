@@ -1,0 +1,89 @@
+<!-- VuvoRetro Engine play page (GPL-3.0-or-later). Generated shape: the play area of the VuvoRetro web app. -->
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef1f4">
+  <title>VuvoRetro Engine</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="console.css">
+  <link rel="stylesheet" href="pad-art.css">
+  <link rel="stylesheet" href="arcade.css">
+  <link rel="stylesheet" href="play.css">
+    <script defer src="i18n-strings.js"></script>
+  <script defer src="i18n.js"></script>
+  <script defer src="engines.js"></script>
+  <script defer src="snes-native.js"></script>
+  <script defer src="runtime.js"></script>
+  <script defer src="cartridges.js"></script>
+  <script defer src="archives.js"></script>
+  <script defer src="notices.js"></script>
+  <script defer src="snes-notices.js"></script>
+  <script defer src="storage.js"></script>
+  <script defer src="library.js"></script>
+  <script defer src="input.js"></script>
+  <script defer src="output.js"></script>
+  <script defer src="policy.js"></script>
+  <script defer src="player.js"></script>
+  <script defer src="zipset.js"></script>
+  <script defer src="arcade.js"></script>
+  <script defer src="mame.js"></script>
+  <script defer src="arcade-notices.js"></script>
+  <script defer src="arcade-player.js"></script>
+  <script defer src="nds-assets.js"></script>
+  <script defer src="nds.js"></script>
+  <script defer src="demos.js"></script>
+  <script defer src="arcade-example.js"></script>
+  <script defer src="system-icons.js"></script>
+  <script defer src="play.js"></script>
+</head>
+<body class="engine">
+  <p id="problem" role="alert">게임을 준비하고 있습니다.</p>
+  <main id="console" hidden tabindex="-1" aria-label="게임 실행 화면">
+    <header class="deck">
+      <button id="leave" data-icon="back" title="목록으로" aria-label="목록으로"></button>
+      <b id="playing" class="cut"></b>
+      <div class="key-guide" role="group" aria-label="키보드 조작"></div>
+      <button id="pause" aria-label="일시정지" data-icon="pause"></button>
+      <button id="sound" aria-label="음소거" data-icon="volume" aria-pressed="false"></button>
+      <button id="autofire" data-icon="auto" aria-label="자동 발사 켜기" aria-pressed="false"></button>
+      <button id="expand" data-icon="expand" aria-label="전체 화면" title="전체 화면"></button>
+      <button id="menu" data-icon="menu" aria-label="저장과 설정" title="저장과 설정"><span>저장과 설정</span></button>
+    </header>
+    <div id="display">
+      <canvas id="screen" width="240" height="160" aria-label="게임 화면"></canvas>
+      <canvas id="touch" width="256" height="192" aria-label="NDS 아래 터치 화면"></canvas>
+      <div id="stopped" hidden>
+        <button class="primary" id="continue" data-icon="play">계속하기</button>
+      </div>
+    </div>
+    <div class="wing left" aria-label="방향 조작">
+      <button data-key="L" class="shoulder">L</button>
+      <div data-dpad role="group" aria-label="방향 패드">
+        <span class="dir up"></span><span class="dir down"></span><span class="dir left"></span><span class="dir right"></span>
+      </div>
+      <button data-key="Select" class="function">SELECT</button>
+    </div>
+    <div class="wing right" aria-label="동작 버튼">
+      <button data-key="R" class="shoulder">R</button>
+      <div class="actions">
+        <button data-key="X" hidden>X</button>
+        <button data-key="Y" hidden>Y</button>
+        <button data-key="B">B</button>
+        <button data-key="A">A</button>
+      </div>
+      <button data-key="Start" class="function">START</button>
+    </div>
+  </main>
+  <dialog id="sheet" aria-labelledby="caption" aria-modal="true" role="dialog" hidden>
+    <header class="sheetHead">
+      <h2 id="caption" tabindex="-1"></h2>
+      <button id="dismiss" aria-label="닫기" title="닫기" data-icon="close"></button>
+    </header>
+    <div id="content"></div>
+  </dialog>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

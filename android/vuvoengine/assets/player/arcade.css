@@ -1,0 +1,66 @@
+/* VuvoRetro arcade build. The play area is the consoles' own (console.css); only the
+   arcade's screen, its numbered buttons and the arcade example card are added here. */
+#console.arcade #screen {display:none}
+#display .arcade-screen {
+  display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;
+  background:#030509;
+}
+#display[data-effect=smooth] .arcade-screen {image-rendering:auto}
+#console.arcade #display[data-effect=crt]::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,transparent 0 2px,#00000038 2px 3px);
+}
+/* Buttons 1 and 2 left to right, 3 and 4 below them; 5 and 6 are the shoulders. */
+#console.arcade .actions {flex-direction:row-reverse}
+#console.arcade.diamond .actions {
+  display:grid;grid-template:"a b" 1fr "x y" 1fr / 1fr 1fr;gap:4%;
+}
+#console.arcade.diamond [data-key="A"] {grid-area:a}
+#console.arcade.diamond [data-key="B"] {grid-area:b}
+#console.arcade.diamond [data-key="X"] {grid-area:x}
+#console.arcade.diamond [data-key="Y"] {grid-area:y}
+#console.arcade[data-buttons="1"] .actions,#console.arcade[data-buttons="0"] .actions {justify-content:center}
+#console.arcade .function {letter-spacing:0;font-size:.82rem}
+#console.arcade .actions button {--face:#2f6b4f;--rim:#62b48c;--shadow:0 5px 0 #123222,inset 0 2px 1px #ffffff38,0 7px 10px #0005}
+@media (hover:hover) {
+  #console.arcade .actions button:not(:disabled):hover {--face:#3b8262}
+}
+
+/* The arcade example on the first screen: its card and the steps to play it. */
+.arcadeFeature {margin-top:clamp(18px,3vw,34px)}
+.exampleHelp {
+  align-self:start;padding:14px 16px;border:1px solid #c9d6cf;border-radius:8px;background:#f4f8f6;
+}
+.exampleHelp h3 {margin:0 0 8px;font-size:1rem}
+.exampleHelp p {margin:4px 0;line-height:1.45}
+.exampleHelp small {display:block;margin-top:8px;color:#4d5a54}
+
+/* Long file lists: a count and the first names, the whole list one tap away. */
+.arcadeList {margin:6px 0}
+.arcadeList summary {cursor:pointer;min-height:44px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.arcadeList summary span {color:#5a6576;font-size:.875rem}
+.arcadeList ul {max-height:12em;overflow:auto;margin:4px 0;padding-left:20px;font-size:.875rem}
+.arcadeList pre {max-height:40vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:.8rem}
+.arcadeRow .meta small {display:block}
+#content pre {white-space:pre-wrap;word-break:break-word}
+/* Where an arcade engine starts before its screen moves into the play area. */
+.arcadeStage {position:fixed;left:-10000px;top:0;pointer-events:none;visibility:hidden}
+/* The arcade entry above the featured games: one row, wraps on small screens. */
+.arcadeEntry {
+  display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:12px;
+  margin:0 0 clamp(14px,2.4vw,26px);padding:8px 12px 8px 8px;border:1px solid #c9d6cf;border-radius:8px;background:#f4f8f6;
+}
+.arcadeEntry svg {width:96px;height:64px;border-radius:5px;display:block}
+.arcadeEntry .meta small {display:block;color:#4d5a54;line-height:1.35}
+.arcadeEntryButtons {display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.arcadeEntryButtons button {min-height:44px}
+@media (max-width:640px) {
+  .arcadeEntry {grid-template-columns:64px minmax(0,1fr);gap:10px}
+  .arcadeEntry svg {width:64px;height:43px}
+  .arcadeEntry .meta strong {white-space:normal}
+  .arcadeEntryButtons {grid-column:1/-1;justify-content:stretch}
+  .arcadeEntryButtons button {flex:1 1 0;min-height:48px}
+}
+.arcadeEntryButtons .icon {width:20px;height:20px;flex:none}
+.arcadeEntryButtons button {white-space:nowrap;padding:0 14px}
+@media (pointer:coarse) {.arcadeEntryButtons button {min-height:48px}}

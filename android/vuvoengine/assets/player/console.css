@@ -1,0 +1,262 @@
+body.inGame {overflow:hidden;background:#090e16}
+#console {
+  --view:100vh;
+  --safe-height:calc(var(--view) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  --safe-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));
+  --key:min(15vw,195px,40vh);
+  /* 47% of the mobile pad must fit a 48px A or B button. */
+  --pad-min:103px;
+  --edge:clamp(6px,1.5vw,26px);
+  position:fixed;inset:0;height:var(--view);display:grid;
+  padding:env(safe-area-inset-top) max(var(--edge),env(safe-area-inset-right))
+    max(8px,env(safe-area-inset-bottom)) max(var(--edge),env(safe-area-inset-left));
+  grid-template-areas:"deck deck deck" "left display right";
+  grid-template-rows:56px minmax(0,1fr);
+  grid-template-columns:calc(var(--key) + var(--edge)) minmax(0,1fr) calc(var(--key) + var(--edge));
+  color:#f2f6ff;background:#101722;outline:none;
+}
+@supports (height:100dvh) {
+  #console {--view:100dvh}
+}
+#console :focus-visible {outline-color:#afc7ff}
+.deck {grid-area:deck;display:flex;align-items:center;gap:4px}
+.deck b {flex:1;font-size:.97rem}
+.deck button {padding:0;color:#dae3f3;touch-action:manipulation}
+.deck button:active,.deck button:focus-visible {background:#303b50}
+@media(hover:hover) {.deck button:not(:disabled):hover {--face:#253249;background:var(--face)}}
+.key-guide,#menu span {display:none}
+@media (pointer:fine) and (min-width:1024px) and (min-height:481px) and (min-aspect-ratio:10/9) {
+  .key-guide {
+    display:flex;gap:clamp(10px,1.1vw,20px);margin:0 12px;
+    color:#dae3f3;font-size:.8125rem;letter-spacing:0;white-space:nowrap;
+    pointer-events:none;
+  }
+  .key-guide span {display:inline-flex;align-items:center;gap:5px}
+  .key-guide kbd {
+    min-width:22px;padding:0 5px;text-align:center;
+    font:650 .8125rem/21px system-ui,sans-serif;
+    background:#253249;color:#f2f6ff;border:1px solid #526077;
+    border-bottom-width:2px;border-radius:5px;
+  }
+  .diamond .key-guide {gap:8px;margin:0 5px}
+  .deck #menu {padding:0 10px;background:#253249}
+  .deck #menu:hover,.deck #menu:focus-visible {background:#384966}
+  #menu span {display:inline;pointer-events:none;white-space:nowrap;font-size:.875rem}
+}
+@media (max-width:1199px) {
+  .key-guide {gap:8px;margin:0 5px}
+}
+#display {grid-area:display;position:relative;min-width:0;min-height:0;background:#030509}
+#screen {display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+#stopped {position:absolute;inset:0;background:#050c1c9e;display:grid;place-items:center}
+#continue {background:white;color:#172034;box-shadow:0 2px 20px #05091470}
+.wing {
+  min-height:0;display:grid;grid-template-rows:1fr var(--key) 1fr;
+  align-items:center;justify-items:center;width:var(--key);
+  align-self:center;height:min(100%,calc(var(--key) + 235px));
+}
+.left {grid-area:left;justify-self:start}
+.right {grid-area:right;justify-self:end}
+.wing button,[data-dpad] {
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer;
+}
+.wing button {
+  padding:0;min-height:0;font-weight:800;line-height:1;
+  --face:#323e52;--rim:#526077;--shadow:0 4px 0 #080d16,inset 0 1px 1px #ffffff25;
+  background:var(--face);border:1px solid var(--rim);color:#f0f5ff;
+  box-shadow:var(--shadow);
+}
+.wing button:active {transform:translateY(3px);--shadow:inset 0 2px 5px #090e1640}
+.shoulder,.function {width:85%;height:min(78%,46px);border-radius:24px}
+.function {font-size:.72rem;letter-spacing:.08em}
+.shoulder {border-radius:19px 19px 8px 8px}
+.wing .function {grid-row:3}
+#console.diamond {--pad-min:144px}
+[data-dpad],.actions {width:var(--key);height:var(--key);grid-row:2}
+[data-dpad] svg {display:block;width:100%;height:100%;fill:#242e3f;pointer-events:none}
+.cross {fill:#404d62;stroke:#66748b;stroke-linejoin:round;stroke-width:1.5}
+.arrows {fill:none;stroke:#b7c2d7;stroke-width:3;stroke-linecap:round}
+[data-dpad]:active .cross {fill:#536481}
+[data-dpad] circle {fill:#66748b;transform:translate(var(--kx,0px),var(--ky,0px));transition:transform 60ms linear}
+[data-dpad].steering circle {fill:#b7c2d7;transition:none}
+.actions {display:flex;align-items:center;justify-content:space-between}
+.actions button {
+  min-width:0;width:47%;height:47%;border-radius:50%;font-size:clamp(1rem,2.4vw,1.7rem);
+  color:white;--face:#2254db;--rim:#5d8cff;
+  --shadow:0 5px 0 #0a225d,inset 0 2px 1px #ffffff38,0 7px 10px #0005;
+}
+.actions [data-key="A"] {margin-bottom:25%}
+.actions [data-key="B"] {margin-top:25%}
+.diamond .actions {
+  display:grid;grid-template:". x ." 1fr "y . a" 1fr ". b ." 1fr / 1fr 1fr 1fr;
+}
+.diamond .actions button {width:100%;height:100%;margin:0}
+.diamond [data-key="X"] {grid-area:x}
+.diamond [data-key="Y"] {grid-area:y}
+.diamond [data-key="A"] {grid-area:a}
+.diamond [data-key="B"] {grid-area:b}
+.sega .actions {flex-direction:row-reverse}
+@media (hover:hover) {
+  .wing button:not(:disabled):hover {--face:#47556c;background-color:var(--face)}
+  .actions button:not(:disabled):hover {--face:#305fe7}
+}
+/* Keep one toolbar and one set of touch targets through rotation. */
+@media (orientation:portrait), (max-height:480px), (pointer:coarse) {
+  #console {
+    padding:env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .deck b {position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+  /* The real button owns the full rectangular target, even while pressed.
+     Only the painted face has rounded corners. */
+  #console .deck button,#console .wing button {
+    position:relative;isolation:isolate;min-width:48px;min-height:48px;
+    background:none;border:0;border-radius:0;box-shadow:none;transform:none;
+  }
+  .deck button::before,.wing button::before {
+    content:"";position:absolute;z-index:-1;pointer-events:none;
+    box-sizing:border-box;background:var(--face,transparent);
+  }
+  .deck button {width:48px;height:48px}
+  #continue {min-height:48px}
+  .deck button::before {inset:2px;border-radius:14px}
+  .deck .icon {width:23px;height:23px;position:relative}
+  .deck button:active,.deck button:focus-visible {--face:#303b50}
+  .deck #menu {--face:#214cc5;color:white}
+  .deck #sound[aria-pressed=true] {color:#ffbe83}
+  .deck #autofire[aria-pressed=true] {color:#3cf2ff;--face:#0f3a4a}
+  .deck button:focus-visible {outline-offset:-3px}
+  .wing {height:100%;grid-template-rows:minmax(0,1fr) var(--key) minmax(0,1fr)}
+  .wing button::before {inset:2px 0;border:1px solid var(--rim);box-shadow:var(--shadow)}
+  .wing .shoulder,.wing .function {height:48px}
+  .wing .function {width:min(100%,104px)}
+  .wing .function::before {border-radius:25px}
+  .wing .shoulder::before {border-radius:16px 16px 8px 8px}
+  .actions button::before {inset:0;border-radius:50%}
+  .deck button:active::before,.wing button:active::before,.deck button:active .icon {transform:translateY(1px)}
+  .wing button:active {padding-top:2px}
+  .actions button {font-size:clamp(18px,5vw,24px)}
+}
+@media (orientation:portrait), (pointer:fine) and (max-aspect-ratio:11/10) and (min-height:481px) {
+  #console {
+    --key:clamp(var(--pad-min),min(calc(var(--safe-width) * .42),calc(var(--safe-height) * .25)),205px);
+    --reserve:160px;
+    grid-template-areas:"deck deck" "display display" "left right";
+    grid-template-rows:56px minmax(0,auto) minmax(calc(var(--key) + var(--reserve) - 56px),1fr);
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  #display {height:min(calc(var(--safe-width) * var(--frame-ratio, .66666667)),
+    max(0px,calc(var(--safe-height) - var(--reserve) - var(--key))))}
+  #console.compact {--reserve:112px}
+  .compact .wing {grid-template-rows:minmax(0,1fr) var(--key) minmax(52px,1fr)}
+  .deck {gap:0;justify-content:space-evenly}
+  .wing {justify-self:center;height:min(100%,calc(var(--key) + 292px))}
+  .left .function {justify-self:end}
+  .right .function {justify-self:start}
+  body.inGame > #notice {
+    top:calc(env(safe-area-inset-top) + 64px);bottom:auto;
+    padding:8px 12px;font-size:.875rem;
+  }
+}
+/* Short portrait windows share a single row of auxiliary buttons. */
+@media (orientation:portrait) and (max-height:520px) {
+  #console:not(.compact) {--reserve:110px}
+  #console:not(.compact) .wing {
+    width:100%;grid-template:52px var(--key) / 1fr 1fr;align-content:center;
+  }
+  #console:not(.compact) .wing .function {grid-row:1;width:95%;justify-self:center}
+  #console:not(.compact) .right .shoulder {grid-column:2;grid-row:1}
+  #console:not(.compact) :is([data-dpad],.actions) {grid-column:1/-1}
+}
+/* The picture owns the entire safe rectangle. The outer rails take menu
+   taps only. Reserve the adjacent strip for each thumb, including L/R. */
+@media (orientation:landscape) and (max-height:480px),
+       (orientation:landscape) and (pointer:coarse) {
+  #console {
+    --rail:clamp(44px,6.5vw,60px);
+    --inset:calc(var(--rail) + 8px);
+    --key:clamp(var(--pad-min),min(calc(var(--safe-width) * .22),calc(var(--safe-height) - 112px),
+      calc(var(--safe-width) / 2 - var(--inset) - 6px)),166px);
+    grid-template:"surface" minmax(0,1fr) / minmax(0,1fr);
+    background:#030509;
+  }
+  #display,.deck,.wing {grid-area:surface}
+  /* Leave three 48px columns on the right even in narrow split views. */
+  .diamond .left {--key:min(166px,calc(var(--safe-height) - 112px),
+    max(64px,min(max(144px,22vw),calc(var(--safe-width) - 144px - 2 * var(--inset) - 4px))))}
+  .deck {
+    display:grid;grid-template-columns:repeat(2,max(48px,var(--rail)));
+    grid-template-rows:repeat(7,clamp(25px,calc(22px + 1.5vh),30px));
+    align-content:center;justify-content:space-between;justify-items:center;
+    pointer-events:none;z-index:3;
+  }
+  /* On a 44px rail the extra 4px must all be on the inside. */
+  .deck button {pointer-events:auto;margin:0;--face:#101722cc;color:white;
+    --shift:max(0px,calc(24px - var(--rail) / 2))}
+  #leave,#pause {--shift:min(0px,calc(var(--rail) / 2 - 24px))}
+  .deck button::before,.deck .icon {margin-left:var(--shift);margin-right:calc(0px - var(--shift))}
+  #leave {grid-area:2 / 1 / span 2}
+  #pause {grid-area:4 / 1 / span 2}
+  #sound {grid-area:1 / 2 / span 2}
+  #expand {grid-area:3 / 2 / span 2}
+  #menu {grid-area:5 / 2 / span 2}
+  #autofire {grid-area:6 / 1 / span 2}
+  .wing {
+    margin-inline:var(--inset);height:min(100%,calc(var(--key) + 192px));
+    pointer-events:none;z-index:1;
+  }
+  .left {justify-self:start}
+  .right {justify-self:end}
+  .wing button,[data-dpad] {pointer-events:auto;opacity:var(--touch-opacity,.72)}
+  .wing .actions {pointer-events:auto}
+  /* (2026-12-18, owner) A pressed control keeps the chosen see-through level; it used to flash fully solid. */
+  .wing .function {font-size:12px}
+  #stopped {z-index:2}
+  #continue {font-size:.88rem;padding:0 14px}
+  body.inGame #sheet {max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px)}
+  /* Keep short messages between the shoulders, away from Start and Select. */
+  body.inGame > #notice {
+    --left:env(safe-area-inset-left);
+    --width:calc(100vw - var(--left) - env(safe-area-inset-right));
+    left:calc(var(--left) + var(--width) / 2);
+    max-width:calc(var(--width) * .56 - 2 * clamp(44px,6.5vw,60px) - 24px);
+    top:calc(env(safe-area-inset-top) + 8px);bottom:auto;
+    padding:8px;font-size:.8125rem;
+  }
+}
+
+/* Touch layout the player chose, and face buttons held by position (2026-12-18). */
+#console .wing > * {scale:var(--touch-scale,1);translate:var(--touch-x,0px) calc(var(--touch-lift,0px) * -1)}
+#console .wing.left {--touch-x:var(--touch-inset,0px)}
+#console .wing.right {--touch-x:calc(var(--touch-inset,0px) * -1)}
+.wing button.held {transform:translateY(3px);--shadow:inset 0 2px 5px #090e1640}
+.actions button.held {--face:#305fe7}
+/* The game screen never scrolls or zooms under a finger: a touch that starts between buttons
+   and slides onto them must not be taken over by the browser (2026-12-18). */
+#console {touch-action:none}
+.deck #autofire[aria-pressed=true] {color:#3cf2ff}
+
+/* (2026-12-18, owner) Touch layouts, upright and sideways: everything sits together at the bottom
+   so the middle of the picture stays clear. From the top: Select/Start, L/R, then the pad and face
+   buttons at the very bottom. (Short upright windows keep their single row above.) */
+@media (orientation:portrait), (orientation:landscape) and (max-height:480px), (orientation:landscape) and (pointer:coarse) {
+  /* #console: also over the older 3-row layout of machines without L/R (.compact, arcade, NES...).
+     The L/R row is auto, so it takes no room where those buttons are hidden. */
+  #console .wing {height:100%;grid-template-rows:minmax(0,1fr) auto auto var(--key);row-gap:6px;padding-block:8px;box-sizing:border-box}
+  #console .wing .function {grid-row:2}
+  #console .wing .shoulder {grid-row:3}
+  #console .wing :is([data-dpad],.actions) {grid-row:4}
+}
+/* (2026-12-18, owner) Upright: the picture is above, so the group sits in the middle of the space
+   below it (equal room over and under), not pressed to the bottom edge. */
+@media (orientation:portrait) {
+  #console .wing {grid-template-rows:minmax(0,1fr) auto auto var(--key) minmax(0,1fr)}
+  /* A tall game leaves less room below it than the buttons need: the group then grows upward over
+     the bottom of the picture instead of being cut at the screen edge (owner 2026-12-18: 겹쳐도 됨).
+     Only the buttons take touches, the picture under the empty parts still does (NDS touch screen). */
+  #console .wing {height:auto;min-height:100%;align-self:unsafe end;position:relative;z-index:2;pointer-events:none}
+  #console .wing :is(button,[data-dpad],.actions) {pointer-events:auto}
+}
+/* The chosen see-through level holds upright too, and while a control is pressed (2026-12-18). */
+#console .wing :is(button,[data-dpad]),#console .wing :is(button,[data-dpad]):is(:active,.held) {opacity:var(--touch-opacity,.72)}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vr_engine_about">VuvoRetro Engine 用于运行你在 VuvoRetro 应用中选择的游戏。请打开 VuvoRetro 并选择游戏。\n\n本软件为自由软件，按 GNU General Public License 3.0 或更高版本发布。引擎：PPSSPP（GPL-2.0 或更高版本）、bsnes（GPL-3.0 或更高版本）、MAME（GPL-2.0 或更高版本）、mGBA（MPL-2.0）等，完整列表见源代码。\n源代码：请参阅商店中的 VuvoRetro Engine 页面。</string>
+    <string name="vr_engine_unsupported">此引擎版本暂不支持这类游戏。</string>
+</resources>

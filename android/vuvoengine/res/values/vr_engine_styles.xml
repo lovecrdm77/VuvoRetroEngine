@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark windows so starting a game never flashes white. -->
+    <style name="VrEngineDark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/vr_engine_night</item>
+        <item name="android:statusBarColor">@color/vr_engine_night</item>
+        <item name="android:navigationBarColor">@color/vr_engine_night</item>
+    </style>
+    <style name="VrEnginePlay" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/vr_engine_night</item>
+        <item name="android:navigationBarColor">@color/vr_engine_night</item>
+        <item name="android:windowAnimationStyle">@style/VrEngineFade</item>
+    </style>
+    <style name="VrEngineFade" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@android:anim/fade_in</item>
+        <item name="android:activityOpenExitAnimation">@android:anim/fade_out</item>
+        <item name="android:activityCloseEnterAnimation">@android:anim/fade_in</item>
+        <item name="android:activityCloseExitAnimation">@android:anim/fade_out</item>
+    </style>
+</resources>

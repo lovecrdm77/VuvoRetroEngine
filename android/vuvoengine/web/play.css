@@ -1,0 +1,49 @@
+/* VuvoRetro Engine play page: dark from the first paint, launch screen, fade into the game. */
+:root,:root body {background:#05070c;color-scheme:dark}
+#launch {position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  background:radial-gradient(circle at 50% 42%,#18203a 0,#070a12 62%,#05070c 100%);color:#e8edf7;
+  transition:opacity .4s ease,transform .4s ease}
+#launch.gone {opacity:0;transform:scale(1.04);pointer-events:none}
+.launchArt {width:96px;height:96px;display:grid;place-items:center}
+.launchArt svg {width:96px;height:96px;image-rendering:pixelated;filter:drop-shadow(0 6px 14px #0009);
+  animation:launchBob 1.6s ease-in-out infinite}
+#launch p {margin:0;max-width:80vw;text-align:center;font:800 1.02rem/1.35 system-ui,sans-serif;letter-spacing:-.01em;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.94}
+.launchBar {width:min(52vw,220px);height:3px;border-radius:2px;background:#ffffff1f;overflow:hidden}
+.launchBar i {display:block;height:100%;width:8%;border-radius:2px;background:linear-gradient(90deg,#5d8cff,#9fc0ff);
+  transition:width .25s ease}
+@keyframes launchBob {0%,100% {transform:translateY(0)} 50% {transform:translateY(-5px)}}
+body.inGame #console {animation:deckIn .45s ease both}
+@keyframes deckIn {from {opacity:0} to {opacity:1}}
+@media (prefers-reduced-motion:reduce) {.launchArt svg,body.inGame #console {animation:none} #launch {transition:none}}
+/* NDS two-screen layout (from the library page; the play page does not load collection.css). */
+#touch {display:none}
+#console[data-system=nds] #display {display:grid;gap:4px;grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:minmax(0,1fr);align-items:center;background:#080f1c}
+#console[data-system=nds] :is(#screen,#touch) {display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}
+#console[data-system=nds] #touch {touch-action:none;cursor:crosshair;user-select:none;-webkit-touch-callout:none}
+#console[data-system=nds] #screen {pointer-events:none}
+#console[data-system=nds] #stopped {z-index:4}
+@media (orientation:portrait) {
+  #console[data-system=nds] #display {
+    height:min(calc(var(--safe-width)*1.5 + 4px),max(0px,calc(var(--safe-height) - var(--reserve) - var(--key))));
+    grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));
+  }
+}
+@media (orientation:landscape) and (max-height:480px),
+       (orientation:landscape) and (pointer:coarse) {
+  #console[data-system=nds] #display {
+    margin-inline:calc(var(--inset) + var(--key) + 4px);
+  }
+}
+
+/* Touch controls in the menu (2026-12-18). */
+.touchSet {display:grid;gap:8px;margin-bottom:6px}
+.touchRow {display:grid;grid-template-columns:5.5em 1fr 3.2em;align-items:center;gap:10px}
+.touchRow select {grid-column:2 / 4}
+.touchRow input[type=range] {width:100%;accent-color:#5d8cff;min-height:32px}
+.touchRow output {text-align:right;font-variant-numeric:tabular-nums}
+.touchTurbo {display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.touchTurbo > span {width:5.5em}
+.touchTurbo label {display:flex;align-items:center;gap:6px;min-height:36px}
+.touchTurbo input {width:20px;height:20px;accent-color:#5d8cff}
