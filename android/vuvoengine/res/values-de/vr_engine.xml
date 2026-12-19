@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="vr_engine_name">VuvoRetro Engine</string>
+    <string name="vr_engine_name">VuvoRetro Engine (Add-on)</string>
     <string name="vr_engine_about">VuvoRetro Engine führt die Spiele aus, die du in der App VuvoRetro auswählst. Öffne VuvoRetro und wähle ein Spiel.\n\nDeine Spielstände liegen in dieser App. Sichere sie unten in einer einzigen Datei, bevor du die App deinstallierst oder das Handy wechselst.\n\nFreie Software unter der GNU General Public License 3.0 oder neuer. Engines: PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) und weitere, die im Quellcode aufgeführt sind.\nQuellcode: https://github.com/lovecrdm77/VuvoRetroEngine</string>
+    <string name="vr_engine_need">VuvoRetro Engine ist eine Begleit-App für VuvoRetro. Mit dieser App allein kannst du keine Spiele spielen. Installiere über die Schaltfläche unten die kostenlose App VuvoRetro. Danach musst du nur noch VuvoRetro öffnen.</string>
+    <string name="vr_engine_get">VuvoRetro installieren</string>
     <string name="vr_engine_unsupported">Diese Engine-Version unterstützt diese Spielart noch nicht.</string>
     <string name="vr_engine_source">Quellcode ansehen</string>
     <string name="vr_engine_crashed">Das Spiel wurde unerwartet beendet. Du kannst ab dem letzten Speicherstand weiterspielen.</string>

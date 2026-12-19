@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="vr_engine_name">VuvoRetro Engine</string>
+    <string name="vr_engine_name">VuvoRetro Engine (Add-on)</string>
     <string name="vr_engine_about">VuvoRetro Engineは、VuvoRetroアプリで選んだゲームを実行します。VuvoRetroを開いてゲームを選んでください。\n\nゲームのセーブデータはこのアプリにあります。アプリの削除や機種変更の前に、下から1つのファイルにバックアップしてください。\n\nGNU General Public License 3.0以降で配布するフリーソフトウェアです。エンジン: PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) など。全一覧はソースにあります。\nソースコード: https://github.com/lovecrdm77/VuvoRetroEngine</string>
+    <string name="vr_engine_need">VuvoRetro EngineはVuvoRetroの補助アプリです。このアプリだけではゲームをプレイできません。下のボタンから無料のVuvoRetroアプリをインストールしてください。インストール後はVuvoRetroを開くだけで利用できます。</string>
+    <string name="vr_engine_get">VuvoRetroをインストール</string>
     <string name="vr_engine_unsupported">このエンジンのバージョンでは、まだ対応していない種類のゲームです。</string>
     <string name="vr_engine_source">ソースコードを見る</string>
     <string name="vr_engine_crashed">ゲームが予期せず停止しました。最後にセーブされたところから再開できます。</string>

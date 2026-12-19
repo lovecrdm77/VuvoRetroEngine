@@ -265,8 +265,8 @@ android {
 			applicationId = "com.gnsoftech.vuvoretro.engine"
 			dimension = "variant"
 			minSdk = 26
-			versionCode = 3
-			versionName = "1.0.1"
+			versionCode = 5
+			versionName = "1.0.2"
 			externalNativeBuild {
 				cmake {
 					arguments.addAll(listOf(

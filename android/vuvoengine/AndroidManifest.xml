@@ -16,6 +16,12 @@
     <uses-permission-sdk-23 android:name="android.permission.CAMERA" tools:node="remove" />
     <uses-permission-sdk-23 android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
 
+    <!-- The app this one belongs to: opened from the launcher icon, or its store page when absent. -->
+    <queries>
+        <package android:name="com.gnsoftech.vuvoretro" />
+        <package android:name="com.gnsoftech.vuvoretro.p6test" />
+    </queries>
+
     <application
         android:label="@string/vr_engine_name"
         android:icon="@mipmap/vr_engine_icon"
@@ -48,6 +54,11 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- VuvoRetro's "back up and restore saves": the screen with the backup buttons and the source link. -->
+            <intent-filter>
+                <action android:name="com.gnsoftech.vuvoretro.engine.action.MANAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
                 <action android:name="com.gnsoftech.vuvoretro.engine.action.PLAY" />

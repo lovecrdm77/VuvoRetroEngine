@@ -28,7 +28,8 @@ import org.ppsspp.ppsspp.R;
 /**
  * Entry point of the engine app.
  *
- * Launcher: shows what the app is, backs its saves up and shows where its source is.
+ * Launcher: opens VuvoRetro, the app this one belongs to; without it, shows where to get it.
+ * {@link #ACTION_MANAGE}: backs the saves up, puts them back and shows where the source is.
  * {@link #ACTION_PLAY}: data = content URI of one game file (read permission granted by the caller),
  * extra {@link #EXTRA_SYSTEM} = system id. "psp" goes to {@link PspActivity}; the others go to
  * {@link PlayerActivity}. ClipData may carry more files (arcade parent, BIOS and device ZIPs),
@@ -36,6 +37,9 @@ import org.ppsspp.ppsspp.R;
  */
 public class EngineActivity extends Activity {
 	public static final String ACTION_PLAY = "com.gnsoftech.vuvoretro.engine.action.PLAY";
+	public static final String ACTION_MANAGE = "com.gnsoftech.vuvoretro.engine.action.MANAGE";
+	/** VuvoRetro itself (the test build is tried after the released one). */
+	private static final String[] MAIN_APPS = {"com.gnsoftech.vuvoretro", "com.gnsoftech.vuvoretro.p6test"};
 	public static final String EXTRA_SYSTEM = "com.gnsoftech.vuvoretro.engine.extra.SYSTEM";
 	/** A demo or example packed in this app ("demo:SHA256", "starlane", "arcade-example"); then no data. */
 	public static final String EXTRA_BUILTIN = "com.gnsoftech.vuvoretro.engine.extra.BUILTIN";
@@ -48,6 +52,13 @@ public class EngineActivity extends Activity {
 	static final String SOURCE = "https://github.com/lovecrdm77/VuvoRetroEngine";
 	private static final long HOMEBREW_MAX = 48L << 20;
 	private SaveBackup saves;
+	/** The "get VuvoRetro" screen is shown: once it is installed, coming back here opens it. */
+	private boolean waiting;
+	/** VuvoRetro was asked to open. Android can drop that request without a word, so this screen stays until it is covered. */
+	private boolean opening;
+	private int opened;
+	private final android.os.Handler later = new android.os.Handler(android.os.Looper.getMainLooper());
+	private final Runnable again = () -> { if (opened >= 5 || !openMain()) finish(); };
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -63,14 +74,88 @@ public class EngineActivity extends Activity {
 			setContentView(screen(this, getString(R.string.vr_engine_unsupported)));
 			return;
 		}
+		boolean manage = manages(intent);
+		if (!manage && openMain()) return;
 		saves = new SaveBackup(this);
+		waiting = !manage;
+		if (waiting) {
+			// The first paragraph tells them to open VuvoRetro, which is not here yet.
+			String about = getString(R.string.vr_engine_about);
+			setContentView(screen(this, getString(R.string.vr_engine_need) + about.substring(about.indexOf("\n\n")),
+					button(this, R.string.vr_engine_get, this::getMain),
+					button(this, R.string.vr_saves_backup, saves::backup),
+					button(this, R.string.vr_saves_restore, saves::restore),
+					button(this, R.string.vr_engine_source, this::openSource)));
+			return;
+		}
 		setContentView(screen(this, getString(R.string.vr_engine_about),
 				button(this, R.string.vr_saves_backup, saves::backup),
 				button(this, R.string.vr_saves_restore, saves::restore),
-				button(this, R.string.vr_engine_source, () -> {
-					try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE))); }
-					catch (RuntimeException noBrowser) { Log.w(TAG, "no browser"); }
-				})));
+				button(this, R.string.vr_engine_source, this::openSource)));
+	}
+
+	@Override
+	protected void onResume() {
+		super.onResume();
+		if (opening) later.postDelayed(again, 700);
+		else if (waiting) openMain();
+	}
+
+	@Override
+	protected void onPause() {
+		later.removeCallbacks(again);
+		super.onPause();
+	}
+
+	@Override
+	protected void onStop() {
+		super.onStop();
+		if (opening) finish();
+	}
+
+	private void openSource() {
+		try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE))); }
+		catch (RuntimeException noBrowser) { Log.w(TAG, "no browser"); }
+	}
+
+	/** VuvoRetro asks for the saves screen. Its versions before 1.0.2 send the launcher intent instead. */
+	private boolean manages(Intent intent) {
+		if (intent != null && ACTION_MANAGE.equals(intent.getAction())) return true;
+		try {
+			Uri from = getReferrer();
+			return from != null && "android-app".equals(from.getScheme()) && java.util.Arrays.asList(MAIN_APPS).contains(from.getHost());
+		} catch (RuntimeException unreadable) {
+			return false;
+		}
+	}
+
+	private boolean openMain() {
+		for (String app : MAIN_APPS) {
+			Intent open = getPackageManager().getLaunchIntentForPackage(app);
+			if (open == null) continue;
+			try {
+				startActivity(open);
+				overridePendingTransition(android.R.anim.fade_in, 0);
+				opening = true;
+				opened++;
+				later.removeCallbacks(again);
+				later.postDelayed(again, 700);
+				return true;
+			} catch (RuntimeException refused) {
+				Log.w(TAG, "VuvoRetro did not open");
+			}
+		}
+		return false;
+	}
+
+	/** VuvoRetro's store page: the Play app, or the browser without it. */
+	private void getMain() {
+		for (String page : new String[]{"market://details?id=", "https://play.google.com/store/apps/details?id="}) {
+			try {
+				startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(page + MAIN_APPS[0])));
+				return;
+			} catch (RuntimeException absent) { /* the next one */ }
+		}
 	}
 
 	@Override

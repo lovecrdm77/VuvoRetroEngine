@@ -48,7 +48,7 @@ screen; for PSP it lies over PPSSPP's picture. More files (arcade parents, BIOS)
 Needs JDK 21, Android SDK platform 37 and NDK 29.0.14206865.
 
 ```
-gradlew -PANDROID_VERSION_CODE=3 -PANDROID_VERSION_NAME=1.0.1 :android:assembleVuvoengineDebug
+gradlew -PANDROID_VERSION_CODE=5 -PANDROID_VERSION_NAME=1.0.2 :android:assembleVuvoengineDebug
 ```
 
 Release builds are signed when `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
