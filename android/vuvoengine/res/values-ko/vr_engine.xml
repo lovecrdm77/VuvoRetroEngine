@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vr_engine_name">VuvoRetro Engine</string>
-    <string name="vr_engine_about">VuvoRetro Engine은 VuvoRetro 앱에서 고른 게임을 실행합니다. VuvoRetro를 열고 게임을 고르세요.\n\nGNU General Public License 3.0 이상으로 배포하는 자유 소프트웨어입니다. 엔진: PPSSPP(GPL-2.0 이상), bsnes(GPL-3.0 이상), MAME(GPL-2.0 이상), mGBA(MPL-2.0) 등, 전체 목록은 소스에 있습니다.\n소스 코드: 스토어의 VuvoRetro Engine 페이지 안내를 보세요.</string>
+    <string name="vr_engine_about">VuvoRetro Engine은 VuvoRetro 앱에서 고른 게임을 실행합니다. VuvoRetro를 열고 게임을 고르세요.\n\n게임 저장 기록은 이 앱에 있습니다. 이 앱을 삭제하거나 휴대폰을 바꾸기 전에 아래에서 파일 하나로 백업해 두세요.\n\nGNU General Public License 3.0 이상으로 배포하는 자유 소프트웨어입니다. 엔진: PPSSPP(GPL-2.0 이상), bsnes(GPL-3.0 이상), MAME(GPL-2.0 이상), mGBA(MPL-2.0) 등, 전체 목록은 소스에 있습니다.\n소스 코드: https://github.com/lovecrdm77/VuvoRetroEngine</string>
     <string name="vr_engine_unsupported">이 엔진 판에서 아직 지원하지 않는 게임 종류입니다.</string>
+    <string name="vr_engine_source">소스 코드 보기</string>
+    <string name="vr_engine_crashed">게임이 예기치 않게 멈췄습니다. 마지막으로 저장된 곳부터 다시 시작할 수 있습니다.</string>
+    <string name="vr_engine_again">다시 시작</string>
+    <string name="vr_engine_back">VuvoRetro로 돌아가기</string>
+    <string name="vr_saves_backup">저장 기록 백업</string>
+    <string name="vr_saves_restore">저장 기록 복원</string>
+    <string name="vr_saves_backing_up">저장 기록을 백업하는 중입니다…</string>
+    <string name="vr_saves_restoring">저장 기록을 확인하고 복원하는 중입니다…</string>
+    <string name="vr_saves_backed_up">백업 파일을 저장했습니다. 클라우드나 다른 기기에도 복사해 두면 안전합니다.</string>
+    <string name="vr_saves_restored">저장 기록을 복원했습니다.</string>
+    <string name="vr_saves_none">백업할 저장 기록이 아직 없습니다.</string>
+    <string name="vr_saves_not_backup">VuvoRetro 백업 파일이 아니거나 파일이 손상되었습니다. 저장 기록은 바뀌지 않았습니다.</string>
+    <string name="vr_saves_playing">게임이 열려 있습니다. 게임을 닫은 뒤 다시 시도해 주세요.</string>
+    <string name="vr_saves_failed">끝내지 못했습니다. 저장 공간을 확인한 뒤 다시 시도해 주세요.</string>
+    <string name="vr_saves_confirm">백업 날짜: %1$s\n게임 기록: %2$d개 · PSP 파일: %3$d개\n\n백업에 있는 게임의 저장 기록은 백업 내용으로 바뀝니다. 백업에 없는 게임은 그대로 둡니다. 실행 중인 게임은 먼저 닫아 주세요. 복원할까요?</string>
 </resources>

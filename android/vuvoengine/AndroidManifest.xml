@@ -21,6 +21,7 @@
         android:icon="@mipmap/vr_engine_icon"
         android:banner="@mipmap/vr_engine_icon"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         tools:replace="android:label,android:icon,android:banner,android:allowBackup">
         <!-- PSP play screen: only started by EngineActivity, never from other apps or the launcher. -->
         <activity android:name="org.ppsspp.ppsspp.PpssppActivity"
@@ -28,6 +29,13 @@
             tools:replace="android:exported">
             <intent-filter tools:node="removeAll" />
         </activity>
+        <!-- The same, under VuvoRetro's play page. -->
+        <activity android:name="com.gnsoftech.vuvoretro.engine.PspActivity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:theme="@style/VrEnginePsp"
+            android:configChanges="locale|keyboard|keyboardHidden|navigation|uiMode|orientation|screenSize|screenLayout|smallestScreenSize|density"
+            android:launchMode="standard" />
         <activity android:name="org.ppsspp.ppsspp.ShortcutActivity" tools:node="remove" />
         <receiver android:name="org.ppsspp.ppsspp.AchievementsHostOverrideReceiver" tools:node="remove" />
 
@@ -35,6 +43,7 @@
             android:name="com.gnsoftech.vuvoretro.engine.EngineActivity"
             android:exported="true"
             android:theme="@style/VrEngineDark"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density"
             android:launchMode="standard">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

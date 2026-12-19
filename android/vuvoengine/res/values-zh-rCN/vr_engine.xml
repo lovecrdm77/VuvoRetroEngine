@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="vr_engine_about">VuvoRetro Engine 用于运行你在 VuvoRetro 应用中选择的游戏。请打开 VuvoRetro 并选择游戏。\n\n本软件为自由软件，按 GNU General Public License 3.0 或更高版本发布。引擎：PPSSPP（GPL-2.0 或更高版本）、bsnes（GPL-3.0 或更高版本）、MAME（GPL-2.0 或更高版本）、mGBA（MPL-2.0）等，完整列表见源代码。\n源代码：请参阅商店中的 VuvoRetro Engine 页面。</string>
-    <string name="vr_engine_unsupported">此引擎版本暂不支持这类游戏。</string>
+    <string name="vr_engine_name">VuvoRetro Engine</string>
+    <string name="vr_engine_about">VuvoRetro Engine 用于运行您在 VuvoRetro 应用中选择的游戏。请打开 VuvoRetro 并选择游戏。\n\n游戏存档保存在本应用中。卸载本应用或更换手机前，请在下方将存档备份为一个文件。\n\n本应用是依据 GNU General Public License 3.0 或更高版本发布的自由软件。引擎：PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) 等，完整列表见源代码。\n源代码：https://github.com/lovecrdm77/VuvoRetroEngine</string>
+    <string name="vr_engine_unsupported">此引擎版本暂不支持该类型的游戏。</string>
+    <string name="vr_engine_source">查看源代码</string>
+    <string name="vr_engine_crashed">游戏意外停止。您可以从上次保存的位置重新开始。</string>
+    <string name="vr_engine_again">重新开始</string>
+    <string name="vr_engine_back">返回 VuvoRetro</string>
+    <string name="vr_saves_backup">备份存档</string>
+    <string name="vr_saves_restore">恢复存档</string>
+    <string name="vr_saves_backing_up">正在备份存档…</string>
+    <string name="vr_saves_restoring">正在检查并恢复存档…</string>
+    <string name="vr_saves_backed_up">备份文件已保存。为安全起见，建议在云端或其他设备上再保留一份。</string>
+    <string name="vr_saves_restored">存档已恢复。</string>
+    <string name="vr_saves_none">还没有可备份的存档。</string>
+    <string name="vr_saves_not_backup">这不是 VuvoRetro 备份文件，或文件已损坏。您的存档没有更改。</string>
+    <string name="vr_saves_playing">有游戏正在打开。请关闭游戏后重试。</string>
+    <string name="vr_saves_failed">未能完成。请检查可用存储空间后重试。</string>
+    <string name="vr_saves_confirm">备份日期：%1$s\n游戏：%2$d · PSP 文件：%3$d\n\n备份中包含的游戏，其存档将被备份内容替换。备份中没有的游戏保持不变。请先关闭正在运行的游戏。现在恢复吗？</string>
 </resources>

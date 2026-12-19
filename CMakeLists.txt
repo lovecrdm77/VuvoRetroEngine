@@ -935,6 +935,8 @@ if(ANDROID)
 		android/jni/OboeContext.h
 		android/jni/PerformanceHint.cpp
 		android/jni/PerformanceHint.h
+		android/vuvoengine/psp-native/VuvoPsp.cpp
+		android/vuvoengine/psp-native/VuvoPsp.h
 	)
 	# No target
 elseif(IOS AND NOT LIBRETRO)

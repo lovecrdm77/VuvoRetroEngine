@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.media.AudioAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.util.Log;
@@ -24,6 +25,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.window.OnBackInvokedDispatcher;
 
 import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebMessagePortCompat;
@@ -32,6 +34,7 @@ import androidx.webkit.WebViewCompat;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.ppsspp.ppsspp.R;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -62,8 +65,11 @@ public class PlayerActivity extends Activity {
 	/** Arcade set name to start when the handed ZIPs hold more than one. */
 	static final String EXTRA_SET = "com.gnsoftech.vuvoretro.engine.extra.SET";
 	private static final String TAG = "VuvoRetroEngine";
-	private static final String ROOT = "https://appassets.androidplatform.net/";
-	private static final String PAGE = ROOT + "player/play.html";
+	static final String ROOT = "https://appassets.androidplatform.net/";
+	static final String PAGE = ROOT + "player/play.html";
+
+	/** Play screens alive now: a backup or restore waits until the game is closed. */
+	static int open;
 
 	private final List<Uri> files = new ArrayList<>();
 	private final Set<String> packaged = new HashSet<>();
@@ -81,6 +87,10 @@ public class PlayerActivity extends Activity {
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+		open++;
+		// Android 13+: the system no longer calls onBackPressed (always so from Android 16 on).
+		if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher()
+				.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
 		getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 		try {
 			request = describe(getContentResolver(), getIntent(), files);
@@ -89,7 +99,7 @@ public class PlayerActivity extends Activity {
 			finish();
 			return;
 		}
-		listAssets(getAssets(), "player");
+		listAssets(getAssets(), "player", packaged);
 		buzzer = getSystemService(Vibrator.class);
 		web = new WebView(this);
 		// No white frame before the page paints; the page itself starts dark.
@@ -161,14 +171,14 @@ public class PlayerActivity extends Activity {
 				.put("files", list).toString();
 	}
 
-	private void listAssets(AssetManager assets, String dir) {
+	static void listAssets(AssetManager assets, String dir, Set<String> packaged) {
 		try {
 			String[] names = assets.list(dir);
 			if (names == null) return;
 			for (String n : names) {
 				String path = dir + "/" + n;
 				String[] sub = assets.list(path);
-				if (sub != null && sub.length > 0) listAssets(assets, path);
+				if (sub != null && sub.length > 0) listAssets(assets, path, packaged);
 				else packaged.add(path);
 			}
 		} catch (IOException e) {
@@ -176,13 +186,13 @@ public class PlayerActivity extends Activity {
 		}
 	}
 
-	private static WebResourceResponse response(String mime, int code, InputStream body) {
+	static WebResourceResponse response(String mime, int code, InputStream body) {
 		Map<String, String> headers = new HashMap<>();
 		headers.put("Cache-Control", "no-store");
 		return new WebResourceResponse(mime, code == 200 ? "UTF-8" : null, code, code == 200 ? "OK" : "Forbidden", headers, body);
 	}
 
-	private static String mimeOf(String path) {
+	static String mimeOf(String path) {
 		if (path.endsWith(".js")) return "application/javascript";
 		if (path.endsWith(".css")) return "text/css";
 		if (path.endsWith(".html")) return "text/html";
@@ -224,9 +234,21 @@ public class PlayerActivity extends Activity {
 
 		@Override
 		public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-			finish();
+			Log.w(TAG, "play page gone, crashed: " + detail.didCrash());
+			crashed();
 			return true;
 		}
+	}
+
+	/** level: 0 pad direction, 1 button, 2 and 3 the same when the player chose strong. */
+	static void buzz(Vibrator v, int level) {
+		if (v == null || !v.hasVibrator() || level < 0 || level > 3) return;
+		// A motor without strength control (the A31) needs time to spin up and a button press
+		// hides a short buzz: a few milliseconds are never felt (the phone's own key feedback is 45 ms).
+		boolean fine = v.hasAmplitudeControl();
+		int ms = fine ? new int[]{14, 20, 22, 30}[level] : new int[]{35, 55, 50, 75}[level];
+		int amplitude = fine ? new int[]{90, 140, 170, 230}[level] : VibrationEffect.DEFAULT_AMPLITUDE;
+		try { v.vibrate(VibrationEffect.createOneShot(ms, amplitude), GAME_BUZZ); } catch (RuntimeException ignored) {}
 	}
 
 	/** Calls from the page. */
@@ -261,15 +283,7 @@ public class PlayerActivity extends Activity {
 		 */
 		@JavascriptInterface
 		public void haptic(int level) {
-			// level: 0 pad direction, 1 button, 2 and 3 the same when the player chose strong.
-			Vibrator v = buzzer;
-			if (v == null || !v.hasVibrator() || level < 0 || level > 3) return;
-			// A motor without strength control (the A31) needs time to spin up and a button press
-			// hides a short buzz: a few milliseconds are never felt (the phone's own key feedback is 45 ms).
-			boolean fine = v.hasAmplitudeControl();
-			int ms = fine ? new int[]{14, 20, 22, 30}[level] : new int[]{35, 55, 50, 75}[level];
-			int amplitude = fine ? new int[]{90, 140, 170, 230}[level] : VibrationEffect.DEFAULT_AMPLITUDE;
-			try { v.vibrate(VibrationEffect.createOneShot(ms, amplitude), GAME_BUZZ); } catch (RuntimeException ignored) {}
+			buzz(buzzer, level);
 		}
 
 		/** Sends the page a new message port for game sound ("vuvo-audio-port" message). */
@@ -295,10 +309,24 @@ public class PlayerActivity extends Activity {
 
 	@Override
 	public void onBackPressed() {
+		back();
+	}
+
+	/** Back first closes the page's menu, or saves and leaves the game; without a page it closes the screen. */
+	private void back() {
 		if (web != null) web.evaluateJavascript("window.VuvoRetroPlay && window.VuvoRetroPlay.back()", v -> {
 			if (!"true".equals(v)) finish();
 		});
-		else super.onBackPressed();
+		else finish();
+	}
+
+	/** The engine stopped (memory, a faulty game): say so instead of silently dropping back to the list. */
+	private void crashed() {
+		release();
+		if (isFinishing() || isDestroyed()) return;
+		setContentView(EngineActivity.screen(this, getString(R.string.vr_engine_crashed),
+				EngineActivity.button(this, R.string.vr_engine_again, this::recreate),
+				EngineActivity.button(this, R.string.vr_engine_back, this::finish)));
 	}
 
 	@Override
@@ -309,6 +337,12 @@ public class PlayerActivity extends Activity {
 
 	@Override
 	protected void onDestroy() {
+		open--;
+		release();
+		super.onDestroy();
+	}
+
+	private void release() {
 		if (snes != null) {
 			snes.close();
 			snes = null;
@@ -321,6 +355,5 @@ public class PlayerActivity extends Activity {
 			web.destroy();
 			web = null;
 		}
-		super.onDestroy();
 	}
 }

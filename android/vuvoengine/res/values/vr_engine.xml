@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vr_engine_name">VuvoRetro Engine</string>
-    <string name="vr_engine_about">VuvoRetro Engine runs the games you choose in the VuvoRetro app. Open VuvoRetro and pick a game.\n\nFree software under the GNU General Public License 3.0 or later. Engines: PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) and others listed in the source.\nSource code: see the VuvoRetro Engine page in the store listing.</string>
+    <string name="vr_engine_about">VuvoRetro Engine runs the games you choose in the VuvoRetro app. Open VuvoRetro and pick a game.\n\nYour game saves are kept in this app. Before you uninstall it or change phones, back them up to a single file below.\n\nFree software under the GNU General Public License 3.0 or later. Engines: PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) and others listed in the source.\nSource code: https://github.com/lovecrdm77/VuvoRetroEngine</string>
     <string name="vr_engine_unsupported">This game type is not supported by this engine version.</string>
+    <string name="vr_engine_source">View source code</string>
+    <string name="vr_engine_crashed">The game stopped unexpectedly. You can start again from the last save.</string>
+    <string name="vr_engine_again">Start again</string>
+    <string name="vr_engine_back">Back to VuvoRetro</string>
+    <string name="vr_saves_backup">Back up saves</string>
+    <string name="vr_saves_restore">Restore saves</string>
+    <string name="vr_saves_backing_up">Backing up saves…</string>
+    <string name="vr_saves_restoring">Checking and restoring saves…</string>
+    <string name="vr_saves_backed_up">The backup file is saved. Keep another copy in the cloud or on a different device to be safe.</string>
+    <string name="vr_saves_restored">Your saves are restored.</string>
+    <string name="vr_saves_none">There are no saves to back up yet.</string>
+    <string name="vr_saves_not_backup">This is not a VuvoRetro backup file, or it is damaged. Your saves were not changed.</string>
+    <string name="vr_saves_playing">A game is open. Close it and try again.</string>
+    <string name="vr_saves_failed">This could not be completed. Check your free storage space and try again.</string>
+    <string name="vr_saves_confirm">Backup date: %1$s\nGames: %2$d · PSP files: %3$d\n\nSaves of the games in this backup will be replaced by the backup. Games not in it stay as they are. Close any running game first. Restore now?</string>
 </resources>

@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="vr_engine_about">VuvoRetro Engine ejecuta los juegos que eliges en la app VuvoRetro. Abre VuvoRetro y elige un juego.\n\nSoftware libre bajo la GNU General Public License 3.0 o posterior. Motores: PPSSPP (GPL-2.0 o posterior), bsnes (GPL-3.0 o posterior), MAME (GPL-2.0 o posterior), mGBA (MPL-2.0) y otros indicados en el código fuente.\nCódigo fuente: consulta la página de VuvoRetro Engine en la tienda.</string>
+    <string name="vr_engine_name">VuvoRetro Engine</string>
+    <string name="vr_engine_about">VuvoRetro Engine ejecuta los juegos que eliges en la aplicación VuvoRetro. Abre VuvoRetro y elige un juego.\n\nTus partidas guardadas están en esta aplicación. Antes de desinstalarla o cambiar de teléfono, haz abajo una copia en un solo archivo.\n\nSoftware libre bajo la GNU General Public License 3.0 o posterior. Motores: PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) y otros indicados en el código fuente.\nCódigo fuente: https://github.com/lovecrdm77/VuvoRetroEngine</string>
     <string name="vr_engine_unsupported">Esta versión del motor aún no admite este tipo de juego.</string>
+    <string name="vr_engine_source">Ver código fuente</string>
+    <string name="vr_engine_crashed">El juego se detuvo de forma inesperada. Puedes volver a empezar desde el último guardado.</string>
+    <string name="vr_engine_again">Volver a empezar</string>
+    <string name="vr_engine_back">Volver a VuvoRetro</string>
+    <string name="vr_saves_backup">Hacer copia de las partidas</string>
+    <string name="vr_saves_restore">Restaurar partidas</string>
+    <string name="vr_saves_backing_up">Haciendo copia de las partidas…</string>
+    <string name="vr_saves_restoring">Comprobando y restaurando partidas…</string>
+    <string name="vr_saves_backed_up">La copia se ha guardado. Por seguridad, guarda otra en la nube o en otro dispositivo.</string>
+    <string name="vr_saves_restored">Partidas restauradas.</string>
+    <string name="vr_saves_none">Aún no hay partidas que copiar.</string>
+    <string name="vr_saves_not_backup">No es un archivo de copia de VuvoRetro o está dañado. Tus partidas no han cambiado.</string>
+    <string name="vr_saves_playing">Hay un juego abierto. Ciérralo e inténtalo de nuevo.</string>
+    <string name="vr_saves_failed">No se pudo completar. Comprueba el espacio libre e inténtalo de nuevo.</string>
+    <string name="vr_saves_confirm">Fecha de la copia: %1$s\nJuegos: %2$d · Archivos de PSP: %3$d\n\nLas partidas de los juegos incluidos se sustituirán por las de la copia. Los demás juegos no cambian. Cierra antes cualquier juego en marcha. ¿Restaurar ahora?</string>
 </resources>

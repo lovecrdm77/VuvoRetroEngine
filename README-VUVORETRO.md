@@ -14,8 +14,10 @@ the full notices are shown in the app and are in `android/vuvoengine/assets/play
 |---|---|
 | `android/build.gradle.kts` | product flavor `vuvoengine` (arm64-v8a, minSdk 26) and its source set |
 | `android/vuvoengine/AndroidManifest.xml` | own launcher and play activities; PPSSPP's activity is not exported; network, camera, microphone and location permissions removed |
-| `android/vuvoengine/java/` | `EngineActivity` (receives a game), `PlayerActivity` (WebView play screen), `CheckService` |
-| `android/vuvoengine/web/` | play page sources |
+| `android/vuvoengine/java/` | `EngineActivity` (receives a game), `PlayerActivity` (WebView play screen), `PspActivity` and `PspCore` (the same play screen over PPSSPP), `CheckService`, `SaveBackup` (saves to and from one ZIP file through the system file picker) |
+| `android/vuvoengine/psp-native/` | `VuvoPsp`: what the PSP play screen asks of PPSSPP (pause, save states, buttons, picture place) |
+| `UI/EmuScreen.cpp`, `CMakeLists.txt` | changed 2026-12-19: calls into `VuvoPsp`, so PPSSPP's pause menu and error prompt stay closed under the VuvoRetro play screen |
+| `android/vuvoengine/web/` | play page and save backup page sources |
 | `android/vuvoengine/assets/player/` | the play screen exactly as shipped (filled by `sync-player.cjs`), including the WebAssembly engines |
 | `android/vuvoengine/jniLibs/arm64-v8a/libvuvosnes.so` | native bsnes, built from `android/vuvoengine/snes-native/` |
 | `android/vuvoengine/snes-native/` | source for the native SNES engine: VuvoRetro glue (`vuvo/`, `native/`) and `bsnes-11fa5e7.patch`, the changes to bsnes at upstream commit `11fa5e7` (https://github.com/bsnes-emu/bsnes) |
@@ -38,15 +40,15 @@ Everything else is upstream PPSSPP, unchanged.
 
 `com.gnsoftech.vuvoretro.engine.action.PLAY` to `EngineActivity`: data is a `content://` URI of one game file
 (with read permission), extra `com.gnsoftech.vuvoretro.engine.extra.SYSTEM` is the system id
-(`psp`, `snes`, `gba`, `gb`, `gbc`, `nes`, `sms`, `gg`, `nds`, `arcade`). PSP opens PPSSPP's own screen; the other
-systems open the WebView play screen. More files (arcade parents, BIOS) come as ClipData.
+(`psp`, `snes`, `gba`, `gb`, `gbc`, `nes`, `sms`, `gg`, `nds`, `arcade`). All open the same play
+screen; for PSP it lies over PPSSPP's picture. More files (arcade parents, BIOS) come as ClipData.
 
 ## Build
 
 Needs JDK 21, Android SDK platform 37 and NDK 29.0.14206865.
 
 ```
-gradlew -PANDROID_VERSION_CODE=1 -PANDROID_VERSION_NAME=0.1.0 :android:assembleVuvoengineDebug
+gradlew -PANDROID_VERSION_CODE=3 -PANDROID_VERSION_NAME=1.0.1 :android:assembleVuvoengineDebug
 ```
 
 Release builds are signed when `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and

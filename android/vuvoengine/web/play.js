@@ -18,6 +18,8 @@
     save:'M4 3h13l4 4v14H4ZM8 3v6h8V3M8 21v-7h9v7'
   };
   const ARCADE_BUTTONS = ['A','B','X','Y','L','R'];
+  // PSP face buttons by place in the diamond (B south, A east, Y west, X north).
+  const PSP_LABELS = {A:'○',B:'×',X:'△',Y:'□'};
   const ARCADE_LABELS = {Select:T("동전"),Start:T("시작"),A:'1',B:'2',X:'3',Y:'4',L:'5',R:'6'};
   const native = globalThis.VuvoRetroEngine;  // Java bridge (PlayerActivity)
   function node(tag,text,cls) {
@@ -159,6 +161,8 @@
     const guide = deck.querySelector('.key-guide');
     const {labels,bindings} = RetroInput.layout(system);
     if (arcade) Object.assign(labels,ARCADE_LABELS);
+    if (system === 'psp') Object.assign(labels,PSP_LABELS);
+    $('stick').hidden = system !== 'psp';
     deck.dataset.system = system;
     deck.dataset.buttons = String(count);
     deck.classList.toggle('arcade',arcade);
@@ -206,6 +210,7 @@
     const res = await fetch('../vr/request.json',{signal,cache:'no-store'});
     if (!res.ok) throw new Error(T("VuvoRetro 앱에서 받은 게임 정보가 없습니다."));
     request = await res.json();
+    if (request.system === 'psp' && RetroPspNative.here) return [];
     if (request.version !== 1 || !Array.isArray(request.files) || !request.files.length && !request.builtin) throw new Error(T("지원하지 않는 실행 요청입니다."));
     const files = [];
     for (let i = 0; i < request.files.length; i++) {
@@ -234,6 +239,7 @@
     return (await RetroCarts.scanBuiltin(demo,io))[0];
   }
   async function entryOf(files,io) {
+    if (request.system === 'psp' && RetroPspNative.here) return {psp:true,title:request.title};
     if (request.builtin) return builtinOf(io);
     if (request.system === 'arcade') {
       const cat = RetroArcade.catalog(await RetroMame.loadCatalog({base:'data/',signal:io.signal,
@@ -277,7 +283,8 @@
       phase(player.state());
       dismiss();
       launchDone();
-      if (item.entry?.arcade && !item.canSave) toast(T("이 기판은 상태 저장을 지원하지 않습니다. 닫으면 진행이 남지 않습니다."));
+      if (item.notice) toast(item.notice);
+      else if (item.entry?.arcade && !item.canSave) toast(T("이 기판은 상태 저장을 지원하지 않습니다. 닫으면 진행이 남지 않습니다."));
       else if (audioBlocked && !muted) toast(T("소리가 들리지 않으면 게임 화면을 한 번 눌러 주세요."));
     },e => {
       if (e.code === 'RESTORE' && !options.restart) {
@@ -292,14 +299,14 @@
   function menu() {
     if (task || leaving || !current) return;
     const g = current;
-    work(T("저장 기록 확인"),async () => { await player.pause(); return RetroLibrary.get(g); },row => {
+    work(T("저장 기록 확인"),async () => { await player.pause(); return g.system === 'psp' ? player.row() : RetroLibrary.get(g); },row => {
       const select = node('select');
       select.setAttribute('aria-label',T("화면 효과"));
       for (const [v,t] of [['pixel',T("픽셀")],['smooth',T("부드럽게")],['crt',T("CRT 주사선")]]) select.append(new Option(t,v));
-      select.value = effect;
+      select.value = player.state().effect ?? effect;
       select.onchange = () => player.effect(effect = select.value);
       const title = titleOf(g);
-      show(T("저장과 설정"),node('strong',title,'cut'),node('h3',T("화면 효과")),select,node('h3',T("터치 조작")),touchSection(),node('h3',T("저장 칸")));
+      show(T("저장과 설정"),node('strong',title,'cut'),node('h3',T("화면 효과")),select,...machineSection(g),node('h3',T("터치 조작")),touchSection(),node('h3',T("저장 칸")));
       if (player.state().autoProtected) content.append(node('small',T("기존 이어하기 보호 중 · 수동 저장을 사용하세요.")));
       const why = player.state().saveWhy;
       if (why) content.append(node('p',why));
@@ -325,6 +332,24 @@
           T("다시 시작"),() => open({restart:true,replaceAuto:true}),true),'secondary'),
         button(T("엔진 정보와 고지"),about,'secondary','info'));
     });
+  }
+  // Settings only one system has, in the same sheet (2026-12-19). A system without any adds nothing.
+  function machineSection(g) {
+    const options = player.options?.() ?? [];
+    if (!options.length) return [];
+    const box = node('div',null,'touchSet');
+    for (const o of options) {
+      const row = node('label',null,'touchRow');
+      const select = node('select');
+      select.setAttribute('aria-label',o.label);
+      for (const [v,text] of o.choices) select.append(new Option(text,v));
+      select.value = o.value;
+      select.onchange = () => o.set(select.value);
+      row.append(node('span',o.label),select);
+      box.append(row);
+      if (o.note) box.append(node('small',o.note));
+    }
+    return [node('h3',T("{0} 설정", [g.system === 'arcade' ? T("아케이드") : g.system.toUpperCase()])),box];
   }
   // Touch controls (2026-12-18): size, see-through, height, distance from the edge, vibration and
   // turbo buttons. Changes show at once on the buttons behind this sheet.
@@ -372,10 +397,11 @@
     return box;
   }
   function about() {
-    const docs = [['VuvoRetro Engine',T("VuvoRetro Engine은 GNU General Public License 3.0 이상으로 배포하는 자유 소프트웨어입니다. 소스와 빌드 방법은 스토어의 VuvoRetro Engine 페이지 안내를 보세요.")]];
+    const docs = [['VuvoRetro Engine',T("VuvoRetro Engine은 GNU General Public License 3.0 이상으로 배포하는 자유 소프트웨어입니다. 소스와 빌드 방법: https://github.com/lovecrdm77/VuvoRetroEngine")]];
     if (globalThis.RetroSnesNotices) docs.push(['SNES · bsnes',globalThis.RetroSnesNotices]);
     if (globalThis.RetroNotices) docs.push([T("게임기 엔진 고지"),globalThis.RetroNotices]);
     if (globalThis.RetroNdsAssets?.notices) docs.push(['NDS · SkyEmu',RetroNdsAssets.notices]);
+    if (RetroPspNative.here) docs.push(['PSP · PPSSPP',T("PSP 게임은 PPSSPP(https://www.ppsspp.org)로 실행합니다. Copyright (c) 2012- PPSSPP Project, GNU General Public License 2.0 이상. VuvoRetro Engine은 게임 화면에 자체 조작 화면을 얹었습니다.")]);
     if (globalThis.RetroArcadeNotices?.about) docs.push([T("아케이드 · MAME"),RetroArcadeNotices.about]);
     const boxes = docs.map(([t,text]) => { const d = node('details',null,'arcadeList'); d.append(node('summary',t),node('pre',text)); return d; });
     show(T("엔진 정보와 고지"),...boxes,button(T("닫기"),dismiss,'primary'));
@@ -482,17 +508,19 @@
     const route = () => { if (player) phase(player.state()); };
     const consoles = RetroPlayer.create({root:deck,canvas:$('screen'),onChange:route,onWarning:toast});
     const arcade = RetroArcadePlayer.create({root:deck,host:$('display'),onChange:route,onWarning:toast});
-    const all = [consoles,arcade];
+    const psp = RetroPspNative.create({root:deck,host:$('display'),stick:$('stick'),onChange:route,onWarning:toast,onMenu:menu});
+    const all = [consoles,arcade,psp];
     const busy = p => !['library','closed'].includes(p.state().phase);
     let last = consoles;
     const now = () => all.find(busy) ?? last;
     player = Object.freeze({
       async start(entry,options) {
-        const next = entry?.arcade ? arcade : consoles;
+        const next = entry?.arcade ? arcade : entry?.psp ? psp : consoles;
         for (const other of all) if (other !== next && busy(other)) await other.close();
         last = next;
         return next.start(entry,options);
       },
+      row:() => now().row?.(),options:() => now().options?.() ?? [],
       save:(...a) => now().save(...a),pause:() => now().pause(),resume:() => now().resume(),
       close:() => now().close(),cancel:() => { for (const p of all) p.cancel(); },state:() => now().state(),
       effect:v => { for (const p of all) p.effect(v); },mute:v => { for (const p of all) p.mute(v); },

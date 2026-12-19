@@ -41,7 +41,8 @@ put(path.join(extra || path.join(packed, '..'), 'snes-notices.js'), 'snes-notice
 put(path.join(__dirname, 'web', 'play.html'), 'play.html');
 put(path.join(__dirname, 'web', 'play.js'), 'play.js');
 put(path.join(__dirname, 'web', 'play.css'), 'play.css');
-for (const n of ['check.html', 'check.js', 'check-timers.js']) put(path.join(__dirname, 'web', n), n);
+put(path.join(__dirname, 'web', 'psp-native.js'), 'psp-native.js');
+for (const n of ['check.html', 'check.js', 'check-timers.js', 'saves.html', 'saves.js']) put(path.join(__dirname, 'web', n), n);
 for (const dir of ['data', 'engine']) {
   fs.mkdirSync(path.join(out, dir));
   for (const n of fs.readdirSync(path.join(packed, dir))) {
@@ -50,7 +51,7 @@ for (const dir of ['data', 'engine']) {
   }
 }
 // Every script the page names must be here.
-for (const page of ['play.html', 'check.html']) {
+for (const page of ['play.html', 'check.html', 'saves.html']) {
   const html = fs.readFileSync(path.join(out, page), 'utf8');
   for (const [, src] of html.matchAll(/src="([^"]+)"/g)) if (!copied.includes(src)) throw Error('missing ' + src + ' in ' + page);
 }

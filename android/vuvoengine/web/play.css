@@ -47,3 +47,31 @@ body.inGame #console {animation:deckIn .45s ease both}
 .touchTurbo > span {width:5.5em}
 .touchTurbo label {display:flex;align-items:center;gap:6px;min-height:36px}
 .touchTurbo input {width:20px;height:20px;accent-color:#5d8cff}
+
+/* PSP (2026-12-19): PPSSPP draws the game under this page, so everything over the picture is
+   see-through and the rest of the screen is painted around it. */
+html.psp,html.psp body,html.psp body.inGame {background:transparent;color-scheme:normal}
+html.psp #sheet {color-scheme:dark}
+html.psp #console,html.psp #display {background:transparent}
+html.psp #screen {visibility:hidden}
+html.psp.closing body::after {content:"";position:fixed;inset:0;z-index:70;background:#05070c}
+@media (orientation:portrait) {
+  html.psp #display {box-shadow:0 0 0 200vmax #101722;z-index:-1}
+}
+/* The PSP's stick. Upright: under the pad. Sideways: inside of the pad, over the picture's edge. */
+#console [data-stick] {--stick:calc(var(--key)*.72);width:var(--stick);height:var(--stick);position:relative;border-radius:50%;
+  touch-action:none;pointer-events:auto;opacity:var(--touch-opacity,.72);
+  background:radial-gradient(circle,#1b2333 0 55%,#2b3547 56% 100%);border:3px solid #0b0b0c;box-shadow:inset 0 0 0 2px #ffffff1f}
+#console [data-stick] i {position:absolute;inset:19%;border-radius:50%;background:radial-gradient(circle at 50% 38%,#fff,#c9ced8 70%);
+  border:3px solid #0b0b0c;box-sizing:border-box;pointer-events:none}
+#console [data-stick].held i {filter:brightness(.8)}
+@media (orientation:portrait) {
+  #console[data-system=psp] .wing {grid-template-rows:minmax(0,1fr) auto auto var(--key) auto minmax(0,1fr)}
+  #console[data-system=psp] [data-stick] {grid-row:5;margin-top:4px}
+  /* The face buttons stay level with the pad. */
+  #console[data-system=psp] .wing.right::after {content:"";grid-row:5;height:calc(var(--key)*.72 + 4px)}
+}
+@media (orientation:landscape) {
+  #console[data-system=psp] .wing.left {position:relative}
+  #console[data-system=psp] [data-stick] {position:absolute;bottom:8px;left:calc(100% + 10px);--stick:calc(var(--key)*.66)}
+}

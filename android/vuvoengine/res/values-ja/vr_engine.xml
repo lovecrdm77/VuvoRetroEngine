@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="vr_engine_about">VuvoRetro Engine は、VuvoRetro アプリで選んだゲームを実行します。VuvoRetro を開いてゲームを選んでください。\n\nGNU General Public License 3.0 以降で配布するフリーソフトウェアです。エンジン: PPSSPP (GPL-2.0 以降)、bsnes (GPL-3.0 以降)、MAME (GPL-2.0 以降)、mGBA (MPL-2.0) など。全一覧はソースにあります。\nソースコード: ストアの VuvoRetro Engine ページをご覧ください。</string>
-    <string name="vr_engine_unsupported">このエンジンのバージョンでは、まだこの種類のゲームに対応していません。</string>
+    <string name="vr_engine_name">VuvoRetro Engine</string>
+    <string name="vr_engine_about">VuvoRetro Engineは、VuvoRetroアプリで選んだゲームを実行します。VuvoRetroを開いてゲームを選んでください。\n\nゲームのセーブデータはこのアプリにあります。アプリの削除や機種変更の前に、下から1つのファイルにバックアップしてください。\n\nGNU General Public License 3.0以降で配布するフリーソフトウェアです。エンジン: PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) など。全一覧はソースにあります。\nソースコード: https://github.com/lovecrdm77/VuvoRetroEngine</string>
+    <string name="vr_engine_unsupported">このエンジンのバージョンでは、まだ対応していない種類のゲームです。</string>
+    <string name="vr_engine_source">ソースコードを見る</string>
+    <string name="vr_engine_crashed">ゲームが予期せず停止しました。最後にセーブされたところから再開できます。</string>
+    <string name="vr_engine_again">もう一度開始</string>
+    <string name="vr_engine_back">VuvoRetroに戻る</string>
+    <string name="vr_saves_backup">セーブデータをバックアップ</string>
+    <string name="vr_saves_restore">セーブデータを復元</string>
+    <string name="vr_saves_backing_up">セーブデータをバックアップしています…</string>
+    <string name="vr_saves_restoring">セーブデータを確認して復元しています…</string>
+    <string name="vr_saves_backed_up">バックアップファイルを保存しました。クラウドや別の端末にもコピーしておくと安心です。</string>
+    <string name="vr_saves_restored">セーブデータを復元しました。</string>
+    <string name="vr_saves_none">バックアップするセーブデータはまだありません。</string>
+    <string name="vr_saves_not_backup">VuvoRetroのバックアップファイルではないか、ファイルが壊れています。セーブデータは変更していません。</string>
+    <string name="vr_saves_playing">ゲームが開いています。ゲームを閉じてから、もう一度お試しください。</string>
+    <string name="vr_saves_failed">完了できませんでした。空き容量を確認してから、もう一度お試しください。</string>
+    <string name="vr_saves_confirm">バックアップ日時: %1$s\nゲーム: %2$d · PSPファイル: %3$d\n\nバックアップにあるゲームのセーブデータは、バックアップの内容に置き換わります。バックアップにないゲームはそのままです。実行中のゲームは先に閉じてください。復元しますか？</string>
 </resources>

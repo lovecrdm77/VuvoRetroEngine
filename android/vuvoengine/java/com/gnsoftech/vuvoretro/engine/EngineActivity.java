@@ -4,16 +4,22 @@ package com.gnsoftech.vuvoretro.engine;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 import org.ppsspp.ppsspp.PpssppActivity;
@@ -22,9 +28,9 @@ import org.ppsspp.ppsspp.R;
 /**
  * Entry point of the engine app.
  *
- * Launcher: shows what the app is and where its source is.
+ * Launcher: shows what the app is, backs its saves up and shows where its source is.
  * {@link #ACTION_PLAY}: data = content URI of one game file (read permission granted by the caller),
- * extra {@link #EXTRA_SYSTEM} = system id. "psp" goes to the PPSSPP play screen; the others go to
+ * extra {@link #EXTRA_SYSTEM} = system id. "psp" goes to {@link PspActivity}; the others go to
  * {@link PlayerActivity}. ClipData may carry more files (arcade parent, BIOS and device ZIPs),
  * extras TITLE (shown name) and ENTRY (which candidate of a multi-game file).
  */
@@ -39,6 +45,10 @@ public class EngineActivity extends Activity {
 	static final java.util.Set<String> WEB_SYSTEMS = new java.util.HashSet<>(java.util.Arrays.asList(
 			"gba", "gb", "gbc", "nes", "snes", "sms", "gg", "nds", "arcade"));
 
+	static final String SOURCE = "https://github.com/lovecrdm77/VuvoRetroEngine";
+	private static final long HOMEBREW_MAX = 48L << 20;
+	private SaveBackup saves;
+
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
@@ -50,10 +60,70 @@ public class EngineActivity extends Activity {
 				overridePendingTransition(android.R.anim.fade_in, 0);
 				return;
 			}
-			showText(getString(R.string.vr_engine_unsupported));
+			setContentView(screen(this, getString(R.string.vr_engine_unsupported)));
 			return;
 		}
-		showText(getString(R.string.vr_engine_about));
+		saves = new SaveBackup(this);
+		setContentView(screen(this, getString(R.string.vr_engine_about),
+				button(this, R.string.vr_saves_backup, saves::backup),
+				button(this, R.string.vr_saves_restore, saves::restore),
+				button(this, R.string.vr_engine_source, () -> {
+					try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE))); }
+					catch (RuntimeException noBrowser) { Log.w(TAG, "no browser"); }
+				})));
+	}
+
+	@Override
+	protected void onActivityResult(int code, int status, Intent data) {
+		super.onActivityResult(code, status, data);
+		if (saves != null) saves.result(code, status, data);
+	}
+
+	@Override
+	protected void onDestroy() {
+		if (saves != null) saves.close();
+		super.onDestroy();
+	}
+
+	/**
+	 * A homebrew program (PBP or ELF) reads the folder it lies in, and one granted file has none:
+	 * it runs from a copy in the cache, which the next one replaces. Disc images stay where they are.
+	 */
+	private Uri homebrew(Uri game) {
+		File dir = new File(getCacheDir(), "psp-home");
+		File[] old = dir.listFiles();
+		if (old != null) for (File f : old) f.delete();
+		try (InputStream in = getContentResolver().openInputStream(game)) {
+			byte[] head = new byte[4];
+			if (in == null || in.read(head) != 4) return game;
+			String kind = new String(head, StandardCharsets.ISO_8859_1);
+			if (!kind.equals("\0PBP") && !kind.equals("\u007fELF")) return game;
+			// PPSSPP tells homebrew apart by file name, so the copy keeps it.
+			String name = "";
+			try (Cursor c = getContentResolver().query(game, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+				if (c != null && c.moveToFirst() && !c.isNull(0)) name = c.getString(0);
+			}
+			name = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+			if (name.isEmpty() || name.startsWith(".")) name = "game" + name;
+			if (!dir.isDirectory() && !dir.mkdirs()) return game;
+			File copy = new File(dir, name);
+			try (FileOutputStream out = new FileOutputStream(copy)) {
+				out.write(head);
+				byte[] b = new byte[1 << 16];
+				long size = 4;
+				for (int n; (n = in.read(b)) > 0; out.write(b, 0, n)) {
+					// Larger ones are packed disc images, which PPSSPP reads by themselves.
+					if ((size += n) > HOMEBREW_MAX) {
+						copy.delete();
+						return game;
+					}
+				}
+			}
+			return Uri.fromFile(copy);
+		} catch (IOException | RuntimeException e) {
+			Log.w(TAG, "PSP homebrew copy: " + e);
+			return game;
+		}
 	}
 
 	private boolean play(Intent request) {
@@ -74,9 +144,11 @@ public class EngineActivity extends Activity {
 		}
 		if ("psp".equals(system)) {
 			usePrivateMemstick();
-			Intent psp = new Intent(this, PpssppActivity.class);
-			psp.setData(game);
-			// Leaving the game closes the PSP screen and returns to VuvoRetro instead of PPSSPP's own menu.
+			Intent psp = new Intent(this, PspActivity.class);
+			psp.setData(homebrew(game));
+			psp.putExtra(EXTRA_SYSTEM, system);
+			psp.putExtra(PlayerActivity.EXTRA_TITLE, request.getStringExtra(PlayerActivity.EXTRA_TITLE));
+			// A game that ends itself closes the screen and returns to VuvoRetro instead of PPSSPP's own menu.
 			psp.putExtra(PpssppActivity.ARGS_EXTRA_KEY, "--pause-menu-exit");
 			psp.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 			startActivity(psp);
@@ -109,8 +181,7 @@ public class EngineActivity extends Activity {
 	private void usePrivateMemstick() {
 		File marker = new File(getFilesDir(), "memstick_dir.txt");
 		if (marker.exists()) return;
-		File dir = getExternalFilesDir(null);
-		if (dir == null) dir = new File(getFilesDir(), "memstick");
+		File dir = memstick(this);
 		if (!dir.isDirectory() && !dir.mkdirs()) {
 			Log.w(TAG, "no PSP data folder");
 			return;
@@ -123,15 +194,38 @@ public class EngineActivity extends Activity {
 		}
 	}
 
-	private void showText(CharSequence text) {
-		TextView view = new TextView(this);
-		int pad = (int) (24 * getResources().getDisplayMetrics().density);
-		view.setPadding(pad, pad, pad, pad);
+	static File memstick(Activity owner) {
+		File dir = owner.getExternalFilesDir(null);
+		return dir == null ? new File(owner.getFilesDir(), "memstick") : dir;
+	}
+
+	/** A plain screen of this app: a text with buttons under it, clear of the system bars. */
+	static View screen(Activity owner, CharSequence text, View... buttons) {
+		int pad = (int) (24 * owner.getResources().getDisplayMetrics().density);
+		TextView view = new TextView(owner);
 		view.setTextSize(16);
 		view.setGravity(Gravity.START);
 		view.setText(text);
-		ScrollView scroll = new ScrollView(this);
-		scroll.addView(view);
-		setContentView(scroll);
+		LinearLayout column = new LinearLayout(owner);
+		column.setOrientation(LinearLayout.VERTICAL);
+		column.setPadding(pad, pad, pad, pad);
+		column.addView(view, new LinearLayout.LayoutParams(-1, -2));
+		for (View b : buttons) {
+			LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-1, -2);
+			at.topMargin = pad / 2;
+			column.addView(b, at);
+		}
+		ScrollView scroll = new ScrollView(owner);
+		scroll.setFitsSystemWindows(true);
+		scroll.addView(column);
+		return scroll;
+	}
+
+	static Button button(Activity owner, int text, Runnable action) {
+		Button b = new Button(owner);
+		b.setText(text);
+		b.setAllCaps(false);
+		b.setOnClickListener(v -> action.run());
+		return b;
 	}
 }

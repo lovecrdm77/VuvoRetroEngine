@@ -99,6 +99,7 @@ using namespace std::placeholders;
 #include "UI/DiscordIntegration.h"
 #include "UI/ChatScreen.h"
 #include "UI/DebugOverlay.h"
+#include "android/vuvoengine/psp-native/VuvoPsp.h"
 
 #if PPSSPP_PLATFORM(WINDOWS) && !PPSSPP_PLATFORM(UWP)
 #include "Windows/MainWindow.h"
@@ -469,6 +470,8 @@ void EmuScreen::bootComplete() {
 	std::string gameID = g_paramSFO.GetValueString("DISC_ID");
 	g_Config.TimeTracker().Start(gameID);
 
+	if (VuvoPsp::Active())
+		VuvoPsp::OnBooted(bootIsReset_);
 	bootIsReset_ = false;
 
 	// Reset views in case controls are in a different place.
@@ -572,7 +575,9 @@ void EmuScreen::focusChanged(ScreenFocusChange focusChange) {
 void EmuScreen::sendMessage(UIMessage message, const char *value) {
 	// External commands, like from the Windows UI.
 	// This happens on the main thread.
-	if (message == UIMessage::REQUEST_GAME_PAUSE && screenManager()->topScreen() == this) {
+	if (message == UIMessage::REQUEST_GAME_PAUSE && VuvoPsp::Active()) {
+		VuvoPsp::AskMenu();
+	} else if (message == UIMessage::REQUEST_GAME_PAUSE && screenManager()->topScreen() == this) {
 		screenManager()->push(new GamePauseScreen(gamePath_, bootPending_));
 	} else if (message == UIMessage::REQUEST_GAME_STOP && value && !strcmp(value, "confirm")) {
 		// From a menu or shortcut (like Ctrl+W): ask the way the pause screen's Exit does.
@@ -631,6 +636,8 @@ void EmuScreen::sendMessage(UIMessage message, const char *value) {
 		// TODO: Ignore or not if it's the same game that's already running?
 		if (gamePath_ == Path(value)) {
 			WARN_LOG(Log::Loader, "Game already running, ignoring");
+			if (VuvoPsp::Active())
+				VuvoPsp::OnBooted(true);
 			return;
 		}
 
@@ -711,7 +718,7 @@ void EmuScreen::sendMessage(UIMessage message, const char *value) {
 			}
 		}
 	} else if (message == UIMessage::APP_RESUMED && screenManager()->topScreen() == this) {
-		if (System_GetPropertyInt(SYSPROP_DEVICE_TYPE) == DEVICE_TYPE_TV) {
+		if (System_GetPropertyInt(SYSPROP_DEVICE_TYPE) == DEVICE_TYPE_TV && !VuvoPsp::Active()) {
 			// A TV has no built-in back button, so this is the fallback way to get into the menu.
 			// Don't do it on the first resume though, in case we launch directly into emuscreen, like from a frontend - see #18926
 			if (!equals(value, "first")) {
@@ -1603,6 +1610,13 @@ void EmuScreen::update() {
 		UpdateUIState(coreState != CORE_RUNTIME_ERROR ? UISTATE_INGAME : UISTATE_EXCEPTION);
 	}
 
+	if (!errorMessage_.empty() && VuvoPsp::Active()) {
+		// VuvoRetro's play screen says it.
+		VuvoPsp::OnBootError(errorMessage_);
+		errorMessage_.clear();
+		return;
+	}
+
 	if (!errorMessage_.empty()) {
 		auto err = GetI18NCategory(I18NCat::ERRORS);
 		auto di = GetI18NCategory(I18NCat::DIALOG);
@@ -1620,6 +1634,11 @@ void EmuScreen::update() {
 
 	if (g_controlMapper.PollPauseTrigger()) {
 		pauseTrigger_ = true;
+	}
+
+	if (pauseTrigger_ && VuvoPsp::Active()) {
+		pauseTrigger_ = false;
+		VuvoPsp::AskMenu();
 	}
 
 	if (pauseTrigger_) {

@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="vr_engine_about">VuvoRetro Engine startet die Spiele, die du in der App VuvoRetro auswählst. Öffne VuvoRetro und wähle ein Spiel.\n\nFreie Software unter der GNU General Public License 3.0 oder neuer. Engines: PPSSPP (GPL-2.0 oder neuer), bsnes (GPL-3.0 oder neuer), MAME (GPL-2.0 oder neuer), mGBA (MPL-2.0) und weitere, im Quellcode aufgeführt.\nQuellcode: siehe die Seite von VuvoRetro Engine im Store.</string>
+    <string name="vr_engine_name">VuvoRetro Engine</string>
+    <string name="vr_engine_about">VuvoRetro Engine führt die Spiele aus, die du in der App VuvoRetro auswählst. Öffne VuvoRetro und wähle ein Spiel.\n\nDeine Spielstände liegen in dieser App. Sichere sie unten in einer einzigen Datei, bevor du die App deinstallierst oder das Handy wechselst.\n\nFreie Software unter der GNU General Public License 3.0 oder neuer. Engines: PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) und weitere, die im Quellcode aufgeführt sind.\nQuellcode: https://github.com/lovecrdm77/VuvoRetroEngine</string>
     <string name="vr_engine_unsupported">Diese Engine-Version unterstützt diese Spielart noch nicht.</string>
+    <string name="vr_engine_source">Quellcode ansehen</string>
+    <string name="vr_engine_crashed">Das Spiel wurde unerwartet beendet. Du kannst ab dem letzten Speicherstand weiterspielen.</string>
+    <string name="vr_engine_again">Erneut starten</string>
+    <string name="vr_engine_back">Zurück zu VuvoRetro</string>
+    <string name="vr_saves_backup">Spielstände sichern</string>
+    <string name="vr_saves_restore">Spielstände wiederherstellen</string>
+    <string name="vr_saves_backing_up">Spielstände werden gesichert…</string>
+    <string name="vr_saves_restoring">Spielstände werden geprüft und wiederhergestellt…</string>
+    <string name="vr_saves_backed_up">Die Sicherungsdatei ist gespeichert. Bewahre zur Sicherheit eine weitere Kopie in der Cloud oder auf einem anderen Gerät auf.</string>
+    <string name="vr_saves_restored">Deine Spielstände sind wiederhergestellt.</string>
+    <string name="vr_saves_none">Es gibt noch keine Spielstände zum Sichern.</string>
+    <string name="vr_saves_not_backup">Das ist keine VuvoRetro-Sicherungsdatei, oder sie ist beschädigt. Deine Spielstände wurden nicht geändert.</string>
+    <string name="vr_saves_playing">Ein Spiel ist geöffnet. Schließe es und versuche es erneut.</string>
+    <string name="vr_saves_failed">Der Vorgang konnte nicht abgeschlossen werden. Prüfe den freien Speicherplatz und versuche es erneut.</string>
+    <string name="vr_saves_confirm">Datum der Sicherung: %1$s\nSpiele: %2$d · PSP-Dateien: %3$d\n\nDie Spielstände der enthaltenen Spiele werden durch die Sicherung ersetzt. Andere Spiele bleiben unverändert. Schließe vorher laufende Spiele. Jetzt wiederherstellen?</string>
 </resources>
