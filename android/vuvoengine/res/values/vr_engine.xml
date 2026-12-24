@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vr_engine_name">VuvoRetro Engine (Add-on)</string>
-    <string name="vr_engine_about">VuvoRetro Engine runs the games you choose in the VuvoRetro app. Open VuvoRetro and pick a game.\n\nYour game saves are kept in this app. Before you uninstall it or change phones, back them up to a single file below.\n\nFree software under the GNU General Public License 3.0 or later. Engines: PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) and others listed in the source.\nSource code: https://github.com/lovecrdm77/VuvoRetroEngine</string>
+    <string name="vr_engine_about">VuvoRetro Engine runs the games you choose in the VuvoRetro app. Open VuvoRetro and pick a game.\n\nYour game saves are kept in this app. Before you uninstall it or change phones, back them up to a single file below.\n\nFree software under the GNU General Public License 3.0 or later. Engines: PPSSPP, PCSX ReARMed, blueMSX·AppleWin (GPL-2.0-or-later), bsnes, BlastEm, Geargrafx (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) and others listed in the source.\nSource code: https://github.com/lovecrdm77/VuvoRetroEngine</string>
     <string name="vr_engine_need">VuvoRetro Engine is a companion app for VuvoRetro and cannot play games on its own. Use the button below to install the free VuvoRetro app. Once installed, you only need to open VuvoRetro.</string>
     <string name="vr_engine_get">Install VuvoRetro</string>
     <string name="vr_engine_unsupported">This game type is not supported by this engine version.</string>
@@ -15,6 +15,7 @@
     <string name="vr_saves_restoring">Checking and restoring saves…</string>
     <string name="vr_saves_backed_up">The backup file is saved. Keep another copy in the cloud or on a different device to be safe.</string>
     <string name="vr_saves_restored">Your saves are restored.</string>
+    <string name="vr_saves_left">%d save(s) were made with another version and could not be used. Saves that were in their place are unchanged.</string>
     <string name="vr_saves_none">There are no saves to back up yet.</string>
     <string name="vr_saves_not_backup">This is not a VuvoRetro backup file, or it is damaged. Your saves were not changed.</string>
     <string name="vr_saves_playing">A game is open. Close it and try again.</string>

@@ -1,3 +1,4 @@
+#include "android/vuvoengine/psp-native/VuvoPsp.h"
 // Audio output and microphone input through Oboe, which uses AAudio where it's
 // available (Android 8.1+) and falls back to OpenSL ES on older devices.
 
@@ -91,6 +92,8 @@ public:
 			return;
 		}
 		if (isOutput) {
+			// Do not restart the PSP on a different route. Its menu pauses and waits for Continue.
+			if (VuvoPsp::Active()) { VuvoPsp::AskMenu(); return; }
 			OpenOutput();
 		} else if (inputSampleRate_) {
 			OpenInput();

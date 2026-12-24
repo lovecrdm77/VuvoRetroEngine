@@ -120,16 +120,33 @@
       }
       return true;
     }
+    // bridge.c resets both cursors for each tick. SkyEmu reserves one stereo
+    // pair before wrapping (16382 usable shorts). Never read past the ring,
+    // even if a broken tick reports a larger count or only half a pair.
+    function audio(n) {
+      const capacity=16384, perFrame=2*Math.ceil(48000/59.8261);
+      if (!Number.isInteger(n) || n>capacity) return {pcm:new Int16Array(),resync:true};
+      const pairs=n-(n%2);
+      const resync=pairs>perFrame*2;
+      const length=resync?perFrame:pairs;
+      const data=api.sound();
+      assert(Number.isInteger(data) && data>=0 && !(data&1) &&
+        data+2*pairs<=api.memory.buffer.byteLength,T("NDS 소리 처리 오류"));
+      const pcm=new Int16Array(api.memory.buffer,data+2*(pairs-length),length).slice();
+      // Only the newest frame goes to the speaker. Ease in over one ms.
+      if (resync) for (let i=0;i<96;i++) pcm[i]*=(i>>1)/48;
+      return {pcm,resync};
+    }
     function frame({mask,pen}) {
       const map=[1,2,1024,2048,64,128,32,16,512,256,8,4];
       let buttons=0;
       for (let i=0;i<12;i++) if (mask&map[i]) buttons|=1<<i;
       clock();
       const n=api.frame(buttons,pen?.x??-1,pen?.y??-1,1);
-      assert(n>=0 && !(n&1) && n<=8192,T("NDS 소리 처리 오류"));
+      assert(n>=0,T("NDS 소리 처리 오류"));
       const rgba=new Uint8ClampedArray(api.memory.buffer,api.video(),256*384*4).slice();
-      const pcm=new Int16Array(api.memory.buffer,api.sound(),n).slice();
-      return {nds:true,rgba,width:256,height:384,pcm,hz:48000,frameCount:++count,fps:59.8261};
+      const {pcm,resync}=audio(n);
+      return {nds:true,rgba,width:256,height:384,pcm,resync,hz:48000,frameCount:++count,fps:59.8261};
     }
     async function snapshot(){
       const state=view(api.machine(),api.machineSize()).slice();
@@ -156,7 +173,7 @@
       }
     };
   }
-  if (asset.wasm) RetroEngines.register('skyemu',asset.version,()=>{
+  if (asset.wasm && RetroEngines.inspect('nds').engine.id === 'skyemu') RetroEngines.register('skyemu',asset.version,()=>{
     const data=JSON.stringify({wasm:asset.wasm,wasmSha:asset.wasmSha,version:asset.version});
     const blob=new Blob(['"use strict";',globalThis.VuvoI18n?.workerPrelude?.()||'const T=(k,a)=>k.replace(/\{(\d+)\}/g,(m,i)=>a?.[i]??"");','(',run.toString(),')(',data,',',header.toString(),',',RetroMame.sha256js.toString(),');'],{type:'text/javascript'});
     const url=URL.createObjectURL(blob);
@@ -166,6 +183,24 @@
   async function example(io){
     const bytes=Uint8Array.from(atob(asset.demo),c=>c.charCodeAt(0));
     if (RetroMame.sha256js(bytes)!==demo.id) throw new Error(T("내장 NDS 예제가 손상되었습니다."));
+    // Our packaged example predates the homebrew layout used by the native loader.
+    // Only adapt this verified in-memory example. Imported games keep their exact bytes.
+    if (RetroEngines.inspect('nds').engine.id === 'melonds') {
+      const view = new DataView(bytes.buffer);
+      const start = view.getUint32(32,true), size = view.getUint32(44,true);
+      if (start === 0x4000 && size && size <= start-512 && start+size <= bytes.length) {
+        bytes.copyWithin(512,start,start+size);
+        bytes.fill(0,start,start+size);
+        view.setUint32(32,512,true);
+        bytes.fill(35,12,16);
+        let crc = 0xffff;
+        for (const b of bytes.subarray(0,350)) {
+          crc ^= b;
+          for (let i=0;i<8;i++) crc = (crc>>>1) ^ (crc&1 ? 0xa001 : 0);
+        }
+        view.setUint16(350,crc,true);
+      }
+    }
     return (await RetroCarts.scan(new File([bytes],demo.name),io))[0];
   }
   // Use the drawn rectangle, not the containing letterbox, also after rotation.

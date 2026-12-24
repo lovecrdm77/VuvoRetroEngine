@@ -19,6 +19,7 @@
 #include "Core/Core.h"
 #include "Core/ELF/ParamSFO.h"
 #include "Core/HLE/sceCtrl.h"
+#include "Core/HW/Display.h"
 #include "Core/SaveState.h"
 #include "Core/System.h"
 
@@ -34,6 +35,7 @@ static std::atomic<bool> g_menuAsked{false};
 static std::atomic<bool> g_paused{false};
 // The continue save is being kept as it is (the player started over or loaded another slot).
 static std::atomic<bool> g_keepAuto{false};
+static std::atomic<bool> g_fast{false};  // twice the speed
 
 // Everything below is guarded by g_mutex.
 static std::mutex g_mutex;
@@ -84,9 +86,16 @@ static void ApplySettings() {
 
 static void Pause(bool pause);
 
+// Fast forward by PPSSPP's own alternative speed, which also skips the pictures the screen cannot show.
+static void ApplySpeed() {
+	g_Config.iAltSpeedPercent1 = 200;
+	PSP_CoreParameter().fpsLimit = g_fast ? FPSLimit::CUSTOM1 : FPSLimit::NORMAL;
+}
+
 // The game waits, stopped, until the page shows it and asks to go on.
 void OnBooted(bool reset) {
 	ApplySettings();
+	ApplySpeed();
 	g_paused = false;
 	const std::string prefix = SaveState::GetGamePrefix(g_paramSFO);
 	bool resume;
@@ -196,6 +205,9 @@ static void Run(int id, const std::string &what, const std::string &value) {
 	}
 	if (what == "mute") {
 		g_Config.bEnableSound = value != "1";
+	} else if (what == "speed") {
+		g_fast = value == "2";
+		ApplySpeed();
 	} else if (what == "effect") {
 		SetEffect(value);
 	} else if (what == "quality") {
@@ -263,6 +275,7 @@ extern "C" JNIEXPORT void JNICALL PSP_CORE(begin)(JNIEnv *, jclass) {
 	g_menuAsked = false;
 	g_paused = false;
 	g_keepAuto = false;
+	g_fast = false;
 	std::lock_guard<std::mutex> guard(g_mutex);
 	g_phase = Phase::Boot;
 	g_error.clear();
@@ -294,8 +307,11 @@ extern "C" JNIEXPORT jstring JNICALL PSP_CORE(state)(JNIEnv *env, jclass) {
 			g_menuAsked.exchange(false) ? "true" : "false");
 		out += "\"error\":" + JsonText(g_error) + ",\"prefix\":" + JsonText(g_prefix) + ",";
 	}
-	out += StringFromFormat("\"effect\":\"%s\",\"quality\":%d,\"skip\":%s}", GetEffect().c_str(),
-		g_Config.iInternalResolution, g_Config.bAutoFrameSkip ? "true" : "false");
+	float vps = 0.0f;
+	if (Running())
+		__DisplayGetVPS(&vps);
+	out += StringFromFormat("\"effect\":\"%s\",\"quality\":%d,\"skip\":%s,\"vps\":%d}", GetEffect().c_str(),
+		g_Config.iInternalResolution, g_Config.bAutoFrameSkip ? "true" : "false", (int)vps);
 	return env->NewStringUTF(out.c_str());
 }
 

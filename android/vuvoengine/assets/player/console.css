@@ -22,6 +22,7 @@ body.inGame {overflow:hidden;background:#090e16}
 .deck {grid-area:deck;display:flex;align-items:center;gap:4px}
 .deck b {flex:1;font-size:.97rem}
 .deck button {padding:0;color:#dae3f3;touch-action:manipulation}
+.deck #disc {font-size:.95rem;font-weight:700;letter-spacing:.02em}
 .deck button:active,.deck button:focus-visible {background:#303b50}
 @media(hover:hover) {.deck button:not(:disabled):hover {--face:#253249;background:var(--face)}}
 .key-guide,#menu span {display:none}
@@ -48,6 +49,9 @@ body.inGame {overflow:hidden;background:#090e16}
 }
 #display {grid-area:display;position:relative;min-width:0;min-height:0;background:#030509}
 #screen {display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+#display.fit {container-type:size}
+#display.fit #screen {position:absolute;inset:0;margin:auto;
+  width:min(100cqw,calc(100cqh*var(--picture-shape)));height:min(100cqh,calc(100cqw/var(--picture-shape)))}
 #stopped {position:absolute;inset:0;background:#050c1c9e;display:grid;place-items:center}
 #continue {background:white;color:#172034;box-shadow:0 2px 20px #05091470}
 .wing {
@@ -125,7 +129,7 @@ body.inGame {overflow:hidden;background:#090e16}
   .deck button:active,.deck button:focus-visible {--face:#303b50}
   .deck #menu {--face:#214cc5;color:white}
   .deck #sound[aria-pressed=true] {color:#ffbe83}
-  .deck #autofire[aria-pressed=true] {color:#3cf2ff;--face:#0f3a4a}
+  .deck :is(#autofire,#fast)[aria-pressed=true] {color:#3cf2ff;--face:#0f3a4a}
   .deck button:focus-visible {outline-offset:-3px}
   .wing {height:100%;grid-template-rows:minmax(0,1fr) var(--key) minmax(0,1fr)}
   .wing button::before {inset:2px 0;border:1px solid var(--rim);box-shadow:var(--shadow)}
@@ -187,21 +191,22 @@ body.inGame {overflow:hidden;background:#090e16}
     max(64px,min(max(144px,22vw),calc(var(--safe-width) - 144px - 2 * var(--inset) - 4px))))}
   .deck {
     display:grid;grid-template-columns:repeat(2,max(48px,var(--rail)));
-    grid-template-rows:repeat(7,clamp(25px,calc(22px + 1.5vh),30px));
+    grid-template-rows:repeat(7,clamp(25px,calc(22px + 1.5vh),30px));grid-auto-rows:clamp(25px,calc(22px + 1.5vh),30px);
     align-content:center;justify-content:space-between;justify-items:center;
     pointer-events:none;z-index:3;
   }
   /* On a 44px rail the extra 4px must all be on the inside. */
   .deck button {pointer-events:auto;margin:0;--face:#101722cc;color:white;
     --shift:max(0px,calc(24px - var(--rail) / 2))}
-  #leave,#pause {--shift:min(0px,calc(var(--rail) / 2 - 24px))}
+  :is(#leave,#pause,#autofire,#fast) {--shift:min(0px,calc(var(--rail) / 2 - 24px))}
   .deck button::before,.deck .icon {margin-left:var(--shift);margin-right:calc(0px - var(--shift))}
-  #leave {grid-area:2 / 1 / span 2}
-  #pause {grid-area:4 / 1 / span 2}
+  #leave {grid-area:1 / 1 / span 2}
+  #pause {grid-area:3 / 1 / span 2}
   #sound {grid-area:1 / 2 / span 2}
-  #expand {grid-area:3 / 2 / span 2}
-  #menu {grid-area:5 / 2 / span 2}
-  #autofire {grid-area:6 / 1 / span 2}
+  #menu {grid-area:3 / 2 / span 2}
+  #autofire {grid-area:5 / 1 / span 2}
+  #fast {grid-area:7 / 1 / span 2}
+  #disc {grid-area:5 / 2 / span 2}
   .wing {
     margin-inline:var(--inset);height:min(100%,calc(var(--key) + 192px));
     pointer-events:none;z-index:1;
@@ -235,7 +240,7 @@ body.inGame {overflow:hidden;background:#090e16}
 /* The game screen never scrolls or zooms under a finger: a touch that starts between buttons
    and slides onto them must not be taken over by the browser (2026-12-18). */
 #console {touch-action:none}
-.deck #autofire[aria-pressed=true] {color:#3cf2ff}
+.deck :is(#autofire,#fast)[aria-pressed=true] {color:#3cf2ff}
 
 /* (2026-12-18, owner) Touch layouts, upright and sideways: everything sits together at the bottom
    so the middle of the picture stays clear. From the top: Select/Start, L/R, then the pad and face
@@ -260,3 +265,73 @@ body.inGame {overflow:hidden;background:#090e16}
 }
 /* The chosen see-through level holds upright too, and while a control is pressed (2026-12-18). */
 #console .wing :is(button,[data-dpad]),#console .wing :is(button,[data-dpad]):is(:active,.held) {opacity:var(--touch-opacity,.72)}
+/* PlayStation (2026-12-19) and DOS: two shoulder buttons on each side, the second ones on the outside. */
+#console:is([data-system=psx],[data-system=dos]) .wing {grid-template-columns:1fr 1fr}
+#console:is([data-system=psx],[data-system=dos]) .wing > * {grid-column:1 / 3}
+#console:is([data-system=psx],[data-system=dos]) .wing .shoulder {width:94%;min-width:0}
+#console:is([data-system=psx],[data-system=dos]) :is([data-key="L2"],[data-key="R"]) {grid-column:1}
+#console:is([data-system=psx],[data-system=dos]) :is([data-key="L"],[data-key="R2"]) {grid-column:2}
+/* Mega Drive (2026-12-19): A B C large in a row, X Y Z smaller above them. */
+#console.six {--pad-min:156px}
+#console.six .actions {display:grid;grid-template:"x y z" auto "a b c" auto / 1fr 1fr 1fr;gap:6%;align-content:center;align-items:end}
+#console.six .actions button {width:100%;height:auto;aspect-ratio:1;margin:0;justify-self:center}
+#console.six .actions :is([data-key="X"],[data-key="Y"],[data-key="L"]) {width:82%;font-size:clamp(15px,4vw,19px)}
+#console.six [data-key="X"] {grid-area:x}
+#console.six [data-key="Y"] {grid-area:y}
+#console.six [data-key="L"] {grid-area:z}
+#console.six [data-key="A"] {grid-area:a}
+#console.six [data-key="B"] {grid-area:b}
+#console.six [data-key="R"] {grid-area:c}
+/* A word on a round button (ESC on the MSX) is written smaller than a letter. */
+#console .wing .actions button.word {font-size:.8rem;letter-spacing:0}
+
+/* Keep the picture's original track. The two tool rows share one header. */
+@media (orientation:portrait) {
+  #console .deck {
+    grid-area:1 / 1 / -1 / -1;align-self:stretch;position:relative;z-index:3;
+    pointer-events:none;align-items:flex-end;justify-content:space-evenly;padding-bottom:8px;
+  }
+  #console .deck :is(b,.key-guide) {display:none}
+  #console .deck button {flex:none;min-width:48px;height:48px;pointer-events:auto}
+  #console .deck :is(#leave,#pause,#menu) {position:absolute;top:4px}
+  #console #leave {left:0}
+  #console #pause {left:calc(50% - 24px)}
+  #console #menu {right:0}
+  #console #sound {order:1}
+  #console #keys {order:2}
+  #console #autofire {order:3}
+  #console #fast {order:4}
+  #console #disc {order:5}
+  /* Reserve the actual pad footprint, independently of whether it is visible. */
+  #console {--tools:65px;--below:var(--tools)}
+  #console.keysFew {--below:calc(var(--tools) + 60px)}
+  #console .wing {
+    --foot:calc(var(--key) * var(--touch-scale,1));
+    --aux:calc(48px * var(--touch-scale,1));
+    margin-bottom:calc(var(--below) + max(0px,0px - var(--touch-lift,0px)));
+    min-height:0;height:auto;align-self:end;padding-block:0;
+    grid-template-rows:0 var(--aux) var(--aux) var(--foot);row-gap:4px;
+  }
+  #console.compact .wing {grid-template-rows:0 var(--aux) 0 var(--foot)}
+}
+/* The four main actions occupy the top track, outside the image and pad. */
+@media(orientation:portrait){
+ #console .deck #restart{position:absolute;top:4px;right:calc(33.333% - 16px)}
+ #console .deck #pause{left:calc(33.333% - 16px)}
+}
+@media(orientation:landscape) and (max-height:480px),(orientation:landscape) and (pointer:coarse){
+ html body #console:not([hidden]) {grid-template:"deck" 48px "surface" minmax(0,1fr)/minmax(0,1fr)}
+ #console header.deck{display:flex;position:static;grid-area:deck;align-items:center;justify-content:space-between;gap:0;padding:0;z-index:5}
+ #console header.deck button{
+   min-width:0;width:min(48px,10.5vw);height:48px;flex:none;--shift:0px;
+   border:2px solid transparent;border-radius:16px;background:var(--face,#101722cc) padding-box;
+   display:inline-grid;place-items:center;padding:0;transform:translateZ(0)
+ }
+ #console header.deck button::before{content:none}
+ #console header.deck button .icon{width:23px;height:23px;margin:0}
+ #console header.deck :is(b,.key-guide,span){display:none}
+ #console header.deck #leave{order:-3}
+ #console header.deck #restart{order:-2}
+ #console header.deck #menu{order:-1}
+ #console #display{max-height:100%;min-height:0}
+}

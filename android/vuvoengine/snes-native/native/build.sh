@@ -2,8 +2,7 @@
 # Native arm64 bsnes (same sources and flags as the wasm build, real libco) + bench, NDK 27.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(dirname "$here")
-export TEMP='E:\Build\VuvoRetroSNES\tmp' TMP='E:\Build\VuvoRetroSNES\tmp' TMPDIR='E:\Build\VuvoRetroSNES\tmp'
-B=/e/Android/Sdk/ndk/27.2.12479018/toolchains/llvm/prebuilt/windows-x86_64/bin
+B=${ANDROID_NDK:?Set ANDROID_NDK to the folder of Android NDK 27.2.12479018}/toolchains/llvm/prebuilt/windows-x86_64/bin
 CXX="$B/clang++.exe --target=aarch64-linux-android29"; CC="$B/clang.exe --target=aarch64-linux-android29"
 S=$root/bsnes-src/bsnes; O=$here/obj; mkdir -p "$O"
 CXXF="-std=c++17 -O3 -fPIC -fno-strict-aliasing -fwrapv -w -DBUILD_PERFORMANCE -DVUVO_SD_ONLY -DVUVO_HLE_IPL -I$S -I$root/bsnes-src"

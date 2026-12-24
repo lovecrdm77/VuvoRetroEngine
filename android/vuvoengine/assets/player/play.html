@@ -12,15 +12,19 @@
   <link rel="stylesheet" href="pad-art.css">
   <link rel="stylesheet" href="arcade.css">
   <link rel="stylesheet" href="play.css">
+  <link rel="stylesheet" href="keyboard.css">
     <script defer src="i18n-strings.js"></script>
   <script defer src="i18n.js"></script>
+  <link rel="stylesheet" href="choices.css">
+  <script defer src="choices.js"></script>
   <script defer src="engines.js"></script>
-  <script defer src="snes-native.js"></script>
+  <script defer src="native-cores.js"></script>
   <script defer src="runtime.js"></script>
   <script defer src="cartridges.js"></script>
   <script defer src="archives.js"></script>
   <script defer src="notices.js"></script>
   <script defer src="snes-notices.js"></script>
+  <script defer src="core-notices.js"></script>
   <script defer src="storage.js"></script>
   <script defer src="library.js"></script>
   <script defer src="input.js"></script>
@@ -38,6 +42,16 @@
   <script defer src="arcade-example.js"></script>
   <script defer src="psp-native.js"></script>
   <script defer src="system-icons.js"></script>
+  <script defer src="msx-files.js"></script>
+  <script defer src="apple2-files.js"></script>
+  <script defer src="dos-files.js"></script>
+  <script defer src="disc-game.js"></script>
+  <script defer src="keyboard.js"></script>
+  <script defer src="scene.js"></script>
+  <link rel="stylesheet" href="pads.css">
+  <link rel="stylesheet" href="skins.css">
+  <script defer src="pads.js"></script>
+  <script defer src="marks.js"></script>
   <script defer src="play.js"></script>
 </head>
 <body class="engine">
@@ -49,8 +63,15 @@
       <div class="key-guide" role="group" aria-label="키보드 조작"></div>
       <button id="pause" aria-label="일시정지" data-icon="pause"></button>
       <button id="sound" aria-label="음소거" data-icon="volume" aria-pressed="false"></button>
+      <div id="discGroup" role="group" hidden>
+        <button id="disc" aria-label="디스크" hidden></button>
+        <button id="discPick" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <button id="keys" data-icon="keys" aria-label="키보드" hidden></button>
       <button id="autofire" data-icon="auto" aria-label="자동 발사 켜기" aria-pressed="false"></button>
-      <button id="expand" data-icon="expand" aria-label="전체 화면" title="전체 화면"></button>
+      <button id="fast" data-icon="fast" aria-label="빨리 감기 켜기" aria-pressed="false"></button>
+      <button id="dsview" hidden></button>
+      <button id="restart" data-icon="restart" aria-label="다시 시작" title="다시 시작(전원 껐다 켜기)"></button>
       <button id="menu" data-icon="menu" aria-label="저장과 설정" title="저장과 설정"><span>저장과 설정</span></button>
     </header>
     <div id="display">
@@ -61,6 +82,7 @@
       </div>
     </div>
     <div class="wing left" aria-label="방향 조작">
+      <button data-key="L2" class="shoulder" hidden>L2</button>
       <button data-key="L" class="shoulder">L</button>
       <div data-dpad role="group" aria-label="방향 패드">
         <span class="dir up"></span><span class="dir down"></span><span class="dir left"></span><span class="dir right"></span>
@@ -70,6 +92,7 @@
     </div>
     <div class="wing right" aria-label="동작 버튼">
       <button data-key="R" class="shoulder">R</button>
+      <button data-key="R2" class="shoulder" hidden>R2</button>
       <div class="actions">
         <button data-key="X" hidden>X</button>
         <button data-key="Y" hidden>Y</button>
@@ -77,7 +100,12 @@
         <button data-key="A">A</button>
       </div>
       <button data-key="Start" class="function">START</button>
+      <div id="marks" role="group">
+        <button id="mark"><svg viewBox="0 0 16 11" aria-hidden="true"><path d="M4 0h9l-2 3 2 3H6v5H4z" fill="currentColor"/></svg>MARK</button>
+        <button id="recall"><svg viewBox="0 0 16 11" aria-hidden="true"><path d="M7 0v3h3a4 4 0 0 1 0 8H5V9h5a2 2 0 0 0 0-4H7v3L2 4z" fill="currentColor"/></svg>RECALL</button>
+      </div>
     </div>
+    <div id="keyboard" role="group" aria-label="키보드" hidden></div>
   </main>
   <dialog id="sheet" aria-labelledby="caption" aria-modal="true" role="dialog" hidden>
     <header class="sheetHead">

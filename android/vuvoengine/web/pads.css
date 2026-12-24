@@ -1,0 +1,43 @@
+#pcPreferences,#desktopDialog.pcHelp{position:fixed;inset:0;margin:auto;padding:0;border:0;border-radius:22px;overflow:hidden;color:#162e4b;background:#fff;width:min(932px,95vw);max-width:95vw;max-height:94vh;box-shadow:0 22px 80px #08204055;font:15px/1.5 "Segoe UI","Malgun Gothic",sans-serif}
+#pcPreferences[open]{height:min(700px,93vh);display:grid;grid-template-columns:minmax(144px,22%) 1fr}
+#pcPreferences::backdrop,#desktopDialog.pcHelp::backdrop{background:#09193199}
+#pcPreferences aside{padding:22px 12px;background:#f0f5fc;overflow:auto}
+#pcPreferences h2,#desktopDialog.pcHelp h2{font-size:24px;font-weight:800;color:#112b4b;margin:0 0 18px;padding:0 12px}
+#pcPreferences section{display:flex;flex-direction:column;min-width:0;min-height:0;padding:20px;gap:12px}
+#pcPreferences :is(button,select),.prefGear{font:inherit;font-weight:600;min-height:36px;line-height:1.2;padding:6px 12px;border:1px solid #dbe5f1;border-radius:11px;box-shadow:none;color:#173554;background:#fff;cursor:pointer;max-width:100%}
+#pcPreferences :is(button,select):hover,.prefGear:hover{background:#e6f3ff;color:#12447b;border-color:#88b8f4}
+#pcPreferences aside button{width:100%;text-align:left;margin:3px 0;border-color:transparent;background:transparent}
+#pcPreferences :is(.prefDone,aside button.prefActive,button[aria-pressed=true]){color:white;background:#195baf}
+#pcPreferences .prefDone,.prefOptions>button:last-child{margin-left:auto}
+#pcPreferences header,.prefTabs,.prefOptions,.prefNotice{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:static;background:none;padding:0;box-shadow:none}
+.prefTabs>button{flex:1}
+.prefOptions select.prefDevice{max-width:40%}
+.prefOptions input{max-width:104px;accent-color:#195baf}
+.prefNotice:not(:empty){border-radius:12px;padding:8px 14px;background:#fff4df;color:#704306}
+.prefGrid,.guideRows{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1;scrollbar-gutter:stable;padding-right:5px}
+.prefRow{display:grid;grid-template-columns:minmax(64px,1fr) minmax(110px,1.3fr) 38px 38px;gap:8px;align-items:center;min-height:52px;border-bottom:1px solid #e2ebf4;padding:5px 6px}
+.prefRow b{display:inline-flex;align-items:center;gap:8px}
+.prefRow b:before{content:'';width:10px;height:10px;display:block;border-radius:50%;background:#dbe6f2}
+.prefRow.lit{background:#e2fbf1}
+.prefRow.lit b:before{background:#009d6d}
+#pcPreferences button.waiting{background:#fff1d1;border-color:#eb9b23;color:#663c08}
+
+html.hideWings #console .wing{visibility:hidden!important;pointer-events:none!important}
+html.hideWings #console .wing *{pointer-events:none!important}
+.padVisibility{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-block:8px}
+.padVisibility select{color:inherit;background:transparent;border-radius:8px;padding:9px;max-width:58%}
+#pcPreferences[open]{display:block;height:auto;max-height:92dvh;width:min(580px,96vw);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;touch-action:pan-y}
+#pcPreferences aside{display:none}
+#pcPreferences section{padding:12px;gap:8px;display:flex;flex-direction:column;overflow:visible;min-width:0;height:auto}
+#pcPreferences :is(header,.prefTabs,.prefOptions,.prefNotice){height:auto;width:auto;gap:5px;position:static;display:flex;flex-wrap:wrap;align-items:center;margin:0;min-width:0}
+#pcPreferences header{position:sticky;top:0;background:white;z-index:2;padding-block:4px}
+#pcPreferences :is(select,button){font-size:13px;min-width:0;width:auto;height:auto;padding:6px;white-space:normal;max-width:100%}
+#pcPreferences .prefOptions select.prefDevice{max-width:55%}
+#pcPreferences .prefGrid{display:block;overflow:visible;padding:0;flex:none}
+#pcPreferences .prefGrid>select{max-width:48%;margin:2px}
+#pcPreferences .prefRow{grid-template-columns:minmax(52px,1fr) minmax(76px,1.4fr) 36px 36px;gap:4px;padding:3px}
+#pcPreferences .prefNotice{overflow-wrap:anywhere;font-size:13px;max-width:100%}
+#pcPreferences .prefNotice:empty{display:none}
+#pcPreferences .prefNotice button{flex:1}
+#pcPreferences .prefHint{font-size:12px;line-height:1.45;color:#314963;margin:0}
+#pcPreferences input[type=range]{touch-action:none}

@@ -1,0 +1,106 @@
+/* A scenery of its own for each machine behind the play screen, one upright and one sideways
+   (owner 2026-12-24; pictures made with OpenAI gpt-image, dots a third of the original's). The scenery
+   is a little dark, the game's picture and the controls are bright and lie above it. */
+#console[data-system=gba] {--tall:url(skins/gba-tall.webp);--wide:url(skins/gba-wide.webp);--dim:0.39;--dim-wide:0.31}
+#console[data-system=gb] {--tall:url(skins/gb-tall.webp);--wide:url(skins/gb-wide.webp);--dim:0.34;--dim-wide:0.37}
+#console[data-system=gbc] {--tall:url(skins/gbc-tall.webp);--wide:url(skins/gbc-wide.webp);--dim:0.44;--dim-wide:0.44}
+#console[data-system=nes] {--tall:url(skins/nes-tall.webp);--wide:url(skins/nes-wide.webp);--dim:0.37;--dim-wide:0.35}
+#console[data-system=snes] {--tall:url(skins/snes-tall.webp);--wide:url(skins/snes-wide.webp);--dim:0.44;--dim-wide:0.44}
+#console[data-system=md] {--tall:url(skins/md-tall.webp);--wide:url(skins/md-wide.webp);--dim:0.14;--dim-wide:0.14}
+#console[data-system=sms] {--tall:url(skins/sms-tall.webp);--wide:url(skins/sms-wide.webp);--dim:0.14;--dim-wide:0.14}
+#console[data-system=gg] {--tall:url(skins/gg-tall.webp);--wide:url(skins/gg-wide.webp);--dim:0.14;--dim-wide:0.14}
+#console[data-system=pce] {--tall:url(skins/pce-tall.webp);--wide:url(skins/pce-wide.webp);--dim:0.42;--dim-wide:0.35}
+#console[data-system=nds] {--tall:url(skins/nds-tall.webp);--wide:url(skins/nds-wide.webp);--dim:0.44;--dim-wide:0.44}
+#console[data-system=psx] {--tall:url(skins/psx-tall.webp);--wide:url(skins/psx-wide.webp);--dim:0.30;--dim-wide:0.23}
+#console[data-system=psp] {--tall:url(skins/psp-tall.webp);--wide:url(skins/psp-wide.webp);--dim:0.27;--dim-wide:0.28}
+#console[data-system=msx] {--tall:url(skins/msx-tall.webp);--wide:url(skins/msx-wide.webp);--dim:0.14;--dim-wide:0.14}
+#console[data-system=apple2] {--tall:url(skins/apple2-tall.webp);--wide:url(skins/apple2-wide.webp);--dim:0.14;--dim-wide:0.14}
+#console[data-system=dos] {--tall:url(skins/dos-tall.webp);--wide:url(skins/dos-wide.webp);--dim:0.14;--dim-wide:0.14}
+#console[data-system=arcade] {--tall:url(skins/arcade-tall.webp);--wide:url(skins/arcade-wide.webp);--dim:0.14;--dim-wide:0.14}
+#console[data-system]::before {
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;image-rendering:pixelated;
+  background:linear-gradient(rgb(6 8 18/var(--dim)) 0 0),var(--tall) center bottom/cover no-repeat #0b0f1a;
+}
+@media (orientation:landscape) {
+  #console[data-system]::before {
+    background:linear-gradient(rgb(6 8 18/var(--dim-wide)) 0 0),var(--wide) center bottom/cover no-repeat #0b0f1a;
+  }
+}
+/* The game's picture has its own size, so the scenery shows beside it, with a dark rim and a shadow. */
+#console[data-system] #display,#console[data-system] #display .arcade-screen {background:transparent}
+/* A web view too old to measure the place (before 105) keeps the picture as wide as its place, as it was. */
+@supports (width:1cqw) {
+#console[data-system]:not([data-system=psp]) #display {container-type:size}
+#console[data-system]:not([data-system=nds],[data-system=psp]) #display:not(.fit) :is(#screen,.arcade-screen),
+#console.arcade #display[data-effect=crt]::after {
+  position:absolute;inset:0;margin:auto;
+  width:min(100cqw,calc(100cqh/var(--frame-ratio,.66666667)));height:min(100cqh,calc(100cqw*var(--frame-ratio,.66666667)));
+}
+/* The two screens of the DS, one over the other or side by side. */
+#console[data-system=nds] :is(#screen,#touch) {place-self:center;
+  width:min(100cqw,calc((100cqh - 4px)*.66666667));height:min(calc(100cqw*.75),calc((100cqh - 4px)*.5))}
+@media (orientation:landscape) {
+  /* One large and one small beside it, or both alike (play.js dsView). */
+  #console[data-system=nds] #display {display:flex;justify-content:center;align-items:center;gap:4px}
+  #console[data-system=nds] :is(#screen,#touch) {--large:min(133.33333333cqh,72cqw);flex:none;
+    --w:min(calc(100cqw - 4px - var(--large)),var(--large));width:var(--w);height:calc(var(--w)*.75)}
+  #console[data-dsview=top][data-system=nds] #screen,#console[data-dsview=bottom][data-system=nds] #touch {--w:var(--large)}
+  #console[data-dsview=both][data-system=nds] :is(#screen,#touch) {--w:min(calc((100cqw - 4px)*.5),133.33333333cqh)}
+}
+#console[data-system] #display :is(#screen,#touch,.arcade-screen) {box-shadow:0 0 0 2px #06080f,0 6px 22px 2px #000000a6}
+}
+/* PPSSPP draws the PSP's picture under this page: the scenery leaves it open (psp-native.js tells where). */
+html.psp #console[data-system]::before {
+  clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,var(--x1,0px) var(--y1,0px),var(--x2,100vw) var(--y1,0px),
+    var(--x2,100vw) var(--y2,100vh),var(--x1,0px) var(--y2,100vh),var(--x1,0px) var(--y1,0px));
+}
+html.psp #console[data-system]::after {
+  content:"";position:absolute;z-index:-1;pointer-events:none;left:var(--x1,0px);top:var(--y1,0px);
+  width:calc(var(--x2,100vw) - var(--x1,0px));height:calc(var(--y2,100vh) - var(--y1,0px));
+  box-shadow:0 0 0 2px #06080f,0 6px 22px 2px #000000a6;
+}
+html.psp #console[data-system] #display {box-shadow:none;z-index:auto}
+
+/* The tools stand on a dark face, so they are read over any scenery. */
+#console .deck button {--face:#0a0e1cb3}
+#console .deck button:active,#console .deck button:focus-visible {--face:#303b50}
+#console .deck #menu {--face:#214cc5}
+#console .deck :is(#autofire,#fast)[aria-pressed=true] {--face:#0f3a4a}
+
+/* The controls are keys with a side to them, and float: a pressed one goes down onto its side. */
+#console {--side:#707786;--lift:5px;
+  --raised:drop-shadow(0 var(--lift) 0 var(--side)) drop-shadow(0 1.5px 0 #0b0b0c) drop-shadow(0 8px 6px #000000b0);
+  --sunk:brightness(.88) drop-shadow(0 1px 0 var(--side)) drop-shadow(0 1.5px 0 #0b0b0c) drop-shadow(0 2px 2px #000000a8)}
+#console .wing :is(.actions button,.shoulder,.function) {filter:var(--raised);transition:none}
+#console .wing :is(.actions button,.shoulder,.function):is(:active,.held) {filter:var(--sunk)}
+#console .wing .actions button:is(:active,.held) {translate:0 4px}
+#console .wing > :is(.shoulder,.function):is(:active,.held) {translate:var(--touch-x,0px) calc(4px - var(--touch-lift,0px))}
+#console [data-dpad] {filter:var(--raised)}
+#console [data-dpad] .dir {transition:none}
+#console [data-dpad] .dir.on {translate:0 3px;filter:brightness(.8)}
+#console [data-stick] {filter:drop-shadow(0 4px 0 #0b0d14) drop-shadow(0 7px 5px #000000a8)}
+/* Mark and recall: one key in two halves, above the right-hand controls (owner 2026-12-24). */
+#console #marks {grid-row:1;grid-column:1/-1;align-self:end;justify-self:end;display:flex;pointer-events:none;scale:none;filter:var(--raised);
+  opacity:var(--touch-opacity,1);margin-right:4px}
+#console .wing #marks button {pointer-events:auto;touch-action:none;box-sizing:border-box;min-width:0;min-height:0;width:52px;height:38px;padding:3px 0 0;
+  display:grid;place-items:center;align-content:center;gap:2px;opacity:1;color:#0b0b0c;text-shadow:0 1px 0 #fff;
+  font:700 9px/1 "Chakra Petch","Pretendard",sans-serif;letter-spacing:.04em;background:linear-gradient(#f4f5f8,#cfd2da);border:2px solid #0b0b0c;border-radius:9px 0 0 9px}
+#console .wing #marks button::before {content:none}
+#console .wing #marks button + button {border-radius:0 9px 9px 0;border-left-width:0}
+#console .wing #marks button.held {transform:none;background:#aeb3bf}
+#marks svg {width:16px;height:11px}
+@media (orientation:portrait) {
+  #console #dsview {display:none}
+  /* Upright it stands in the middle, above both hands: over START it had too little room (owner 2026-12-24). */
+  #console #marks {position:absolute;left:50%;right:auto;width:max-content;margin:0;align-self:start;
+    translate:calc(-50% - var(--safe-width,100vw)/4) calc(-100% - 6px - var(--touch-lift,0px))} /* the wing is centred in its half */
+}
+/* Sideways: the top right corner, under the tools (owner 2026-12-24). */
+@media (orientation:landscape) {
+  #console #marks {position:fixed;top:calc(env(safe-area-inset-top,0px) + 56px);right:calc(env(safe-area-inset-right,0px) + 8px);margin:0;translate:none}
+}
+#notice .offer {pointer-events:auto;margin-left:10px;min-height:36px;padding:4px 14px;border-radius:10px;color:#10203a;background:#cfe0ff;font-weight:700}
+/* Sideways the keyboard lies over the picture, which stays visible through it (owner 2026-12-19). */
+@media (orientation:landscape) {
+  #console[data-system] #keyboard {opacity:calc(var(--touch-opacity,1)*.75)}
+}

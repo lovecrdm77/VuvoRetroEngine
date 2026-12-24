@@ -16,6 +16,20 @@
 body.inGame #console {animation:deckIn .45s ease both}
 @keyframes deckIn {from {opacity:0} to {opacity:1}}
 @media (prefers-reduced-motion:reduce) {.launchArt svg,body.inGame #console {animation:none} #launch {transition:none}}
+/* Sideways the controls are as large and as far apart, up and down, as upright (owner 2026-12-24): the thumbs learn one
+   set of places. Only the two hands are further apart. The sizes are console.css's upright ones with the sides swapped. */
+@media (orientation:landscape) and (max-height:480px),
+       (orientation:landscape) and (pointer:coarse) {
+  #console,#console .wing {--key:clamp(var(--pad-min),min(calc(var(--safe-height) * .42),calc(var(--safe-width) * .25)),205px)}
+  /* The tools have left the two sides: the controls stand there, clear of the picture. */
+  #console {--inset:8px}
+  #console .wing {
+    --foot:calc(var(--key) * var(--touch-scale,1));--aux:calc(48px * var(--touch-scale,1));
+    height:auto;align-self:end;padding-block:0;margin-bottom:calc(8px + max(0px,0px - var(--touch-lift,0px)));
+    grid-template-rows:0 var(--aux) var(--aux) var(--foot);row-gap:4px;
+  }
+  #console.compact .wing {grid-template-rows:0 var(--aux) 0 var(--foot)}
+}
 /* NDS two-screen layout (from the library page; the play page does not load collection.css). */
 #touch {display:none}
 #console[data-system=nds] #display {display:grid;gap:4px;grid-template-columns:repeat(2,minmax(0,1fr));
@@ -24,7 +38,27 @@ body.inGame #console {animation:deckIn .45s ease both}
 #console[data-system=nds] #touch {touch-action:none;cursor:crosshair;user-select:none;-webkit-touch-callout:none}
 #console[data-system=nds] #screen {pointer-events:none}
 #console[data-system=nds] #stopped {z-index:4}
+/* A DS touch screen must remain usable across its full area. Clamp only the
+   rendered displacement, never the preference shared by the other systems. */
+#console[data-system=nds] {
+  --nds-foot:calc(var(--key) * var(--touch-scale,.7));
+  --nds-stack:calc(var(--nds-foot) + 96px * var(--touch-scale,.7) + 12px);
+}
+#console[data-system=nds] .wing {
+  grid-template-columns:minmax(0,1fr);
+  --touch-x:var(--nds-shift);
+}
+#console[data-system=nds] .wing.right {--touch-x:calc(-1 * var(--nds-shift))}
+#console[data-system=nds] .wing > :is(.function,.shoulder) {justify-self:center;transition:filter 40ms}
 @media (orientation:portrait) {
+  #console[data-system=nds] {
+    --nds-shift:clamp(0px,var(--touch-inset,0px),calc(var(--safe-width)/4 - var(--nds-foot)/2 - 4px));
+    /* Room for mark and recall between the lower screen and START. */
+    --marks:44px;
+    --nds-up:clamp(0px,calc(var(--touch-lift,0px) - var(--marks)),calc(var(--safe-height) - var(--nds-stack) - var(--below) - 200px));
+    --reserve:calc(56px + var(--below) + var(--nds-stack) + var(--marks) + var(--nds-up) + 4px - var(--key));
+  }
+  #console[data-system=nds] .wing {--touch-lift:var(--nds-up)}
   #console[data-system=nds] #display {
     height:min(calc(var(--safe-width)*1.5 + 4px),max(0px,calc(var(--safe-height) - var(--reserve) - var(--key))));
     grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));
@@ -32,15 +66,22 @@ body.inGame #console {animation:deckIn .45s ease both}
 }
 @media (orientation:landscape) and (max-height:480px),
        (orientation:landscape) and (pointer:coarse) {
+  #console[data-system=nds] {
+    /* The controls stand at the edges, whatever distance was chosen: the room is for the two screens (owner 2026-12-24). */
+    --nds-shift:calc(4px - var(--inset) - (var(--key) - var(--nds-foot))/2);
+    --nds-up:clamp(-4px,var(--touch-lift,0px),max(0px,calc(var(--safe-height) - var(--nds-stack) - 16px)));
+  }
+  #console[data-system=nds] .wing {
+    --touch-lift:var(--nds-up);
+  }
   #console[data-system=nds] #display {
-    margin-inline:calc(var(--inset) + var(--key) + 4px);
+    margin-inline:calc(var(--nds-foot) + 14px);
   }
 }
 
 /* Touch controls in the menu (2026-12-18). */
 .touchSet {display:grid;gap:8px;margin-bottom:6px}
 .touchRow {display:grid;grid-template-columns:5.5em 1fr 3.2em;align-items:center;gap:10px}
-.touchRow select {grid-column:2 / 4}
 .touchRow input[type=range] {width:100%;accent-color:#5d8cff;min-height:32px}
 .touchRow output {text-align:right;font-variant-numeric:tabular-nums}
 .touchTurbo {display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
@@ -54,7 +95,6 @@ html.psp,html.psp body,html.psp body.inGame {background:transparent;color-scheme
 html.psp #sheet {color-scheme:dark}
 html.psp #console,html.psp #display {background:transparent}
 html.psp #screen {visibility:hidden}
-html.psp.closing body::after {content:"";position:fixed;inset:0;z-index:70;background:#05070c}
 @media (orientation:portrait) {
   html.psp #display {box-shadow:0 0 0 200vmax #101722;z-index:-1}
 }
@@ -66,12 +106,35 @@ html.psp.closing body::after {content:"";position:fixed;inset:0;z-index:70;backg
   border:3px solid #0b0b0c;box-sizing:border-box;pointer-events:none}
 #console [data-stick].held i {filter:brightness(.8)}
 @media (orientation:portrait) {
-  #console[data-system=psp] .wing {grid-template-rows:minmax(0,1fr) auto auto var(--key) auto minmax(0,1fr)}
+  #console[data-system=psp] .wing {grid-template-rows:0 var(--aux) var(--aux) var(--foot) calc(var(--foot)*.72 + 4px)}
   #console[data-system=psp] [data-stick] {grid-row:5;margin-top:4px}
   /* The face buttons stay level with the pad. */
-  #console[data-system=psp] .wing.right::after {content:"";grid-row:5;height:calc(var(--key)*.72 + 4px)}
+  #console[data-system=psp] .wing.right::after {content:"";grid-row:5;height:calc(var(--foot)*.72 + 4px)}
 }
 @media (orientation:landscape) {
   #console[data-system=psp] .wing.left {position:relative}
   #console[data-system=psp] [data-stick] {position:absolute;bottom:8px;left:calc(100% + 10px);--stick:calc(var(--key)*.66)}
+}
+
+#console .deck #discGroup:not([hidden]){display:flex;gap:0;order:5;flex:none;pointer-events:auto;align-items:center}
+#console .deck #discGroup button{box-sizing:border-box;min-width:48px;width:48px;min-height:48px;padding:0;font:700 13px system-ui;letter-spacing:-.04em;display:grid;place-items:center;touch-action:manipulation}
+#console .deck #discGroup #disc{order:0;border-radius:16px 0 0 16px;border-right:0}
+#console .deck #discGroup #discPick{order:1;border-radius:0 16px 16px 0;border-left:1px solid #aab8c066}
+#discPick svg{width:22px;height:22px}
+#sheet .diskList{display:grid;gap:5px;grid-template-columns:minmax(0,1fr);color:inherit}
+#sheet .diskList h3{margin:12px 0 4px;font-size:16px}
+#sheet .diskList button{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block;min-height:48px;width:100%;text-align:left;scroll-margin-block:60px}
+#sheet .diskList button[aria-pressed=true]{color:#062a21;background:#7decc8}
+#sheet .diskList button:focus-visible{outline:3px solid #3875eb;outline-offset:-3px}
+@media(max-width:580px),(max-height:480px){
+ #sheet:has(.diskList){top:auto;bottom:0;margin:auto auto 0;max-height:88dvh;width:min(100%,560px);border-radius:18px 18px 0 0;overflow:auto}
+}
+@media(orientation:portrait) and (max-width:375px){
+ #console .deck:has(#discGroup:not([hidden])){gap:0;padding-inline:0}
+ #console .deck:has(#discGroup:not([hidden])) button{width:48px;min-width:48px;padding-inline:0}
+}
+@media(orientation:landscape){
+ #console header.deck:has(#discGroup:not([hidden])){display:flex;gap:0;justify-content:space-between;padding-inline:0}
+ #console header.deck:has(#discGroup:not([hidden])) :is(b,.key-guide){display:none}
+ #console header.deck:has(#discGroup:not([hidden]))>button{min-width:0;width:min(48px,calc((100% - 96px)/8));padding-inline:0}
 }

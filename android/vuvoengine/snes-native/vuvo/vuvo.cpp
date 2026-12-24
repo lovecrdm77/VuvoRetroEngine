@@ -50,7 +50,7 @@ uint32_t diagFrames = 0, diagOr = 0, diagSize = 0;
 int16_t audioOut[MaxPairs * 2 + 16];
 uint audioPairs = 0;
 uint32_t frames = 0;
-uint32_t buttons = 0;
+uint32_t buttons = 0, buttons2 = 0;
 
 uint8_t* stateBuffer = nullptr;
 uint stateSize = 0;
@@ -170,8 +170,8 @@ struct Program : Emulator::Platform {
   auto inputPoll(uint port, uint device, uint input) -> int16 override {
     // bsnes gamepad order: Up Down Left Right B A Y X L R Select Start.
     static const uint32_t bits[12] = {64, 128, 32, 16, 2, 1, 2048, 1024, 512, 256, 4, 8};
-    if(port != SuperFamicom::ID::Port::Controller1 || device != SuperFamicom::ID::Device::Gamepad || input >= 12) return 0;
-    return (buttons & bits[input]) ? 1 : 0;
+    if((port != SuperFamicom::ID::Port::Controller1 && port != SuperFamicom::ID::Port::Controller2) || device != SuperFamicom::ID::Device::Gamepad || input >= 12) return 0;
+    return ((port == SuperFamicom::ID::Port::Controller2 ? buttons2 : buttons) & bits[input]) ? 1 : 0;
   }
 
   auto inputRumble(uint, uint, uint, bool) -> void override {}
@@ -245,7 +245,7 @@ bool loadGame() {
   emulator->unload();
   if(!emulator->load()) return false;
   emulator->connect(SuperFamicom::ID::Port::Controller1, SuperFamicom::ID::Device::Gamepad);
-  emulator->connect(SuperFamicom::ID::Port::Controller2, SuperFamicom::ID::Device::None);
+  emulator->connect(SuperFamicom::ID::Port::Controller2, SuperFamicom::ID::Device::Gamepad);
   emulator->power();
   return true;
 }
@@ -283,6 +283,7 @@ VR_EXPORT(boot) int boot(int machine) {
   return stateBuffer ? 1 : 0;
 }
 
+extern "C" void vr_second(uint32_t value) { buttons2 = value & 4095; }
 VR_EXPORT(tick) int tick(uint32_t mask) {
   if(!emulator || mask > 4095) return 0;
   buttons = mask;
@@ -338,7 +339,7 @@ VR_EXPORT(vr_unload) void vr_unload() {
   free(romImage); romImage = nullptr; romLength = 0;
   free(stateBuffer); stateBuffer = nullptr; stateSize = 0;
   free(sramBuffer); sramBuffer = nullptr; sramSize = 0; sramKnown = false;
-  frames = 0; buttons = 0; audioPairs = 0; overscanFrame = false;
+  frames = 0; buttons = buttons2 = 0; audioPairs = 0; overscanFrame = false;
   game = {};
 }
 // Last frame's picture: bit 0 = 512 wide (else 256), bit 1 = interlaced rows, bits 8+ = lines.

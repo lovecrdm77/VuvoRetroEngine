@@ -190,7 +190,8 @@
 
   // Console games use the existing per-game path. Mixed ZIPs try arcade first and
   // say how many console files they also hold, so neither is lost.
-  const isConsole = n => !!globalThis.RetroCarts?.accepts(n) && !/\.zip$/i.test(n);
+  const isConsole = m => !!globalThis.RetroCarts?.accepts(m.name ?? m,m.size) && !/\.zip$/i.test(m.name ?? m);
+  // Names, or members with their sizes (a README.md is no Mega Drive game).
   function classify(names) {
     const count = names.filter(isConsole).length;
     return !names.length ? 'empty' : count === names.length ? 'console' : count ? 'mixed' : 'arcade';
@@ -316,8 +317,8 @@
       try {
         const list = await RetroZipSet.members(file,{signal,onProgress});
         const names = list.map(m => m.name);
-        entry.kind = classify(names);
-        entry.consoleFiles = names.filter(isConsole).length;
+        entry.kind = classify(list);
+        entry.consoleFiles = list.filter(isConsole).length;
         entry.total = list.length;
         if (entry.kind === 'console') continue;
         // Read only members a catalog ROM could match by size, plus same-name

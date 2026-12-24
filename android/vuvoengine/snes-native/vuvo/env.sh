@@ -1,8 +1,7 @@
-# Emscripten environment for the VuvoRetro bsnes build (E: only).
-E=E:/DevTools/emsdk
-export EMSDK=$E EM_CONFIG=$E/.emscripten EM_CACHE=$E/upstream/emscripten/cache
-export EMSDK_NODE=$E/node/24.19.0_64bit/bin/node.exe EMSDK_PYTHON=$E/python/3.13.3_64bit/python.exe
-export TEMP='E:\Build\VuvoRetroSNES\tmp' TMP='E:\Build\VuvoRetroSNES\tmp' TMPDIR='E:\Build\VuvoRetroSNES\tmp'
-export PATH="/e/DevTools/emsdk/upstream/emscripten:/e/DevTools/emsdk/upstream/bin:$PATH"
-EMXX=/e/DevTools/emsdk/upstream/emscripten/em++.exe
-EMCC=/e/DevTools/emsdk/upstream/emscripten/emcc.exe
+# Emscripten environment for the VuvoRetro bsnes build. EMSDK = folder of an activated Emscripten SDK (Windows, Git Bash).
+E=$(cygpath -m "${EMSDK:?Set EMSDK to the folder of the Emscripten SDK}") P=$(cygpath -u "$EMSDK")
+export EMSDK=$E EM_CONFIG=$E/.emscripten EM_CACHE=${EM_CACHE:-$E/upstream/emscripten/cache}
+export EMSDK_NODE=$(cygpath -m "$(ls "$P"/node/*/node.exe "$P"/node/*/bin/node.exe 2>/dev/null | tail -1)") EMSDK_PYTHON=$(cygpath -m "$(ls "$P"/python/*/python.exe | tail -1)")
+export PATH="$P/upstream/emscripten:$P/upstream/bin:$PATH"
+EMXX=$P/upstream/emscripten/em++.exe
+EMCC=$P/upstream/emscripten/emcc.exe

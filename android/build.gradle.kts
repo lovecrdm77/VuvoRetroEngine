@@ -262,11 +262,12 @@ android {
 			}
 		}
 		create("vuvoengine") {
-			applicationId = "com.gnsoftech.vuvoretro.engine"
+			// vuvoTestEngine: the app beside the one from the store; see the check at the end of this file.
+			applicationId = "com.gnsoftech.vuvoretro.engine" + if (project.hasProperty("vuvoTestEngine")) ".p6test" else ""  // beside the one from the store
 			dimension = "variant"
 			minSdk = 26
-			versionCode = 5
-			versionName = "1.0.2"
+			versionCode = 6
+			versionName = "1.1.0"
 			externalNativeBuild {
 				cmake {
 					arguments.addAll(listOf(
@@ -324,6 +325,13 @@ androidComponents {
 			"vuvoengineDebug", "vuvoengineOptimized", "vuvoengineRelease"
 		)
 		variantBuilder.enable = variantBuilder.name in enabledVariants
+	}
+}
+
+// The test engine has its own package name and takes calls from the test app: never in a released build.
+gradle.taskGraph.whenReady {
+	if (project.hasProperty("vuvoTestEngine") && allTasks.any { Regex("(assemble|package|bundle|sign|install)Vuvoengine(Release|Optimized).*").matches(it.name) }) {
+		throw GradleException("vuvoTestEngine is for debug builds only")
 	}
 }
 

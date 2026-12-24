@@ -38,8 +38,13 @@ import org.ppsspp.ppsspp.R;
 public class EngineActivity extends Activity {
 	public static final String ACTION_PLAY = "com.gnsoftech.vuvoretro.engine.action.PLAY";
 	public static final String ACTION_MANAGE = "com.gnsoftech.vuvoretro.engine.action.MANAGE";
-	/** VuvoRetro itself (the test build is tried after the released one). */
-	private static final String[] MAIN_APPS = {"com.gnsoftech.vuvoretro", "com.gnsoftech.vuvoretro.p6test"};
+	/** VuvoRetro itself. Its test build counts only for a test build of this app (tried after the released one). */
+	private static final String MAIN_APP = "com.gnsoftech.vuvoretro";
+	static java.util.List<String> mainApps(android.content.Context owner) {
+		boolean test = owner.getPackageName().endsWith(".p6test")
+				|| (owner.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+		return test ? java.util.Arrays.asList(MAIN_APP, MAIN_APP + ".p6test") : java.util.Collections.singletonList(MAIN_APP);
+	}
 	public static final String EXTRA_SYSTEM = "com.gnsoftech.vuvoretro.engine.extra.SYSTEM";
 	/** A demo or example packed in this app ("demo:SHA256", "starlane", "arcade-example"); then no data. */
 	public static final String EXTRA_BUILTIN = "com.gnsoftech.vuvoretro.engine.extra.BUILTIN";
@@ -47,7 +52,7 @@ public class EngineActivity extends Activity {
 	private static final String TAG = "VuvoRetroEngine";
 	/** Systems played by the WebView player (assets/player). */
 	static final java.util.Set<String> WEB_SYSTEMS = new java.util.HashSet<>(java.util.Arrays.asList(
-			"gba", "gb", "gbc", "nes", "snes", "sms", "gg", "nds", "arcade"));
+			"gba", "gb", "gbc", "nes", "snes", "sms", "gg", "nds", "arcade", "md", "pce", "psx", "msx", "apple2", "dos"));
 
 	static final String SOURCE = "https://github.com/lovecrdm77/VuvoRetroEngine";
 	private static final long HOMEBREW_MAX = 48L << 20;
@@ -66,9 +71,7 @@ public class EngineActivity extends Activity {
 		Intent intent = getIntent();
 		if (savedInstanceState == null && intent != null && ACTION_PLAY.equals(intent.getAction())) {
 			if (play(intent)) {
-				finish();
-				// A pass-through screen: no slide, no flash between VuvoRetro and the game.
-				overridePendingTransition(android.R.anim.fade_in, 0);
+				if (!copying) passed();
 				return;
 			}
 			setContentView(screen(this, getString(R.string.vr_engine_unsupported)));
@@ -123,14 +126,14 @@ public class EngineActivity extends Activity {
 		if (intent != null && ACTION_MANAGE.equals(intent.getAction())) return true;
 		try {
 			Uri from = getReferrer();
-			return from != null && "android-app".equals(from.getScheme()) && java.util.Arrays.asList(MAIN_APPS).contains(from.getHost());
+			return from != null && "android-app".equals(from.getScheme()) && mainApps(this).contains(from.getHost());
 		} catch (RuntimeException unreadable) {
 			return false;
 		}
 	}
 
 	private boolean openMain() {
-		for (String app : MAIN_APPS) {
+		for (String app : mainApps(this)) {
 			Intent open = getPackageManager().getLaunchIntentForPackage(app);
 			if (open == null) continue;
 			try {
@@ -152,7 +155,7 @@ public class EngineActivity extends Activity {
 	private void getMain() {
 		for (String page : new String[]{"market://details?id=", "https://play.google.com/store/apps/details?id="}) {
 			try {
-				startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(page + MAIN_APPS[0])));
+				startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(page + MAIN_APP)));
 				return;
 			} catch (RuntimeException absent) { /* the next one */ }
 		}
@@ -211,6 +214,15 @@ public class EngineActivity extends Activity {
 		}
 	}
 
+	/** A pass-through screen: no slide, no flash between VuvoRetro and the game. */
+	private void passed() {
+		finish();
+		overridePendingTransition(android.R.anim.fade_in, 0);
+	}
+
+	/** A PSP program is being looked at (and copied) beside the screen; it starts when that is done. */
+	private boolean copying;
+
 	private boolean play(Intent request) {
 		Uri game = request.getData();
 		String system = request.getStringExtra(EXTRA_SYSTEM);
@@ -220,6 +232,7 @@ public class EngineActivity extends Activity {
 			web.putExtra(EXTRA_SYSTEM, system);
 			web.putExtra(EXTRA_BUILTIN, builtin);
 			web.putExtra(PlayerActivity.EXTRA_TITLE, request.getStringExtra(PlayerActivity.EXTRA_TITLE));
+		web.putExtra("vuvo.fromStart", request.getBooleanExtra("vuvo.fromStart", false));
 			startActivity(web);
 			return true;
 		}
@@ -230,13 +243,22 @@ public class EngineActivity extends Activity {
 		if ("psp".equals(system)) {
 			usePrivateMemstick();
 			Intent psp = new Intent(this, PspActivity.class);
-			psp.setData(homebrew(game));
 			psp.putExtra(EXTRA_SYSTEM, system);
 			psp.putExtra(PlayerActivity.EXTRA_TITLE, request.getStringExtra(PlayerActivity.EXTRA_TITLE));
+		psp.putExtra("vuvo.fromStart", request.getBooleanExtra("vuvo.fromStart", false));
 			// A game that ends itself closes the screen and returns to VuvoRetro instead of PPSSPP's own menu.
 			psp.putExtra(PpssppActivity.ARGS_EXTRA_KEY, "--pause-menu-exit");
 			psp.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-			startActivity(psp);
+			copying = true;
+			new Thread(() -> {
+				Uri file = homebrew(game);
+				runOnUiThread(() -> {
+					if (isFinishing() || isDestroyed()) return;
+					psp.setData(file);
+					startActivity(psp);
+					passed();
+				});
+			}, "VuvoRetro-homebrew").start();
 			return true;
 		}
 		if (!WEB_SYSTEMS.contains(system)) {
@@ -248,12 +270,15 @@ public class EngineActivity extends Activity {
 		if (request.getClipData() != null) web.setClipData(request.getClipData());
 		web.putExtra(EXTRA_SYSTEM, system);
 		web.putExtra(PlayerActivity.EXTRA_TITLE, request.getStringExtra(PlayerActivity.EXTRA_TITLE));
+		web.putExtra("vuvo.fromStart", request.getBooleanExtra("vuvo.fromStart", false));
 		web.putExtra(PlayerActivity.EXTRA_ENTRY, request.getIntExtra(PlayerActivity.EXTRA_ENTRY, 0));
+		web.putExtra(PlayerActivity.EXTRA_MSX_GENERATION, request.getIntExtra(PlayerActivity.EXTRA_MSX_GENERATION, 0));
 		web.putExtra(PlayerActivity.EXTRA_MEMBER, request.getIntExtra(PlayerActivity.EXTRA_MEMBER, 0));
 		web.putExtra(PlayerActivity.EXTRA_OFFSET, request.getLongExtra(PlayerActivity.EXTRA_OFFSET, -1));
 		web.putExtra(PlayerActivity.EXTRA_BUNDLE, request.getBooleanExtra(PlayerActivity.EXTRA_BUNDLE, false));
 		web.putExtra(PlayerActivity.EXTRA_SET, request.getStringExtra(PlayerActivity.EXTRA_SET));
 		web.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+		if (mainApps(this).contains(getCallingPackage())) web.addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT);
 		startActivity(web);
 		return true;
 	}

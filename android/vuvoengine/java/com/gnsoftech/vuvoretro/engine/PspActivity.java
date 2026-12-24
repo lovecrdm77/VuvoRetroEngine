@@ -42,8 +42,8 @@ import java.util.Set;
 public class PspActivity extends PpssppActivity {
 	private static final String TAG = "VuvoRetroEngine";
 	/** PPSSPP's slot numbers for the page's slots: its 1, 2 and 3 are PPSSPP's first three. */
-	private static final String[] SLOTS = {"auto", "1", "2", "3"};
-	private static final int[] SLOT_FILES = {9, 0, 1, 2};
+	private static final String[] SLOTS = {"auto", "1", "2", "3", "before", "mark1", "mark2", "mark3", "markundo"};
+	private static final int[] SLOT_FILES = {9, 0, 1, 2, 8, 5, 6, 7, 4};
 	/** Long enough for a save on a slow phone, short enough for the system's patience (5 seconds). */
 	private static final int SAVE_WAIT_MS = 3000;
 
@@ -53,6 +53,34 @@ public class PspActivity extends PpssppActivity {
 	private final Set<String> packaged = new HashSet<>();
 	private String request = "{}";
 	private WebView web;
+    private PadEvents hardware;
+    private void startPads() {
+        if(web==null)return;
+        if(hardware==null || !hardware.owns(web)){
+            if(hardware!=null)hardware.stop();
+            hardware=new PadEvents(web);
+        }
+        hardware.start();
+    }
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if(hardware!=null && hardware.key(event))return true;
+        android.view.InputDevice device=event.getDevice();
+        if(web!=null && device!=null && !device.isVirtual() && device.getKeyboardType()==android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC
+                && !event.isSystem())return web.dispatchKeyEvent(event);
+        return super.dispatchKeyEvent(event);
+    }
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {
+        return (hardware!=null && hardware.motion(event)) || super.dispatchGenericMotionEvent(event);
+    }
+	private AudioInterrupt interruptions;
+	private volatile boolean foreground;
+	private void interruptPlayback() {
+		if (current.get() != this) return;
+		PspCore.audio(false);
+		if (interruptions != null) interruptions.drop();
+		if (web != null) web.evaluateJavascript("window.VuvoRetroPlay && window.VuvoRetroPlay.background()",null);
+	}
+	private final SteadyTouch touch = new SteadyTouch(super::dispatchTouchEvent);
 	private Vibrator buzzer;
 
 	@Override
@@ -65,17 +93,19 @@ public class PspActivity extends PpssppActivity {
 		PspCore.begin();
 		super.onCreate(savedInstanceState);
 		PspCore.settings();
+		interruptions = new AudioInterrupt(this,this::interruptPlayback,true);
 		getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 		try {
 			// PPSSPP opens the file itself: the page needs only the name.
 			request = new JSONObject().put("version", 1).put("system", "psp").put("files", new JSONArray())
-					.putOpt("title", getIntent().getStringExtra(PlayerActivity.EXTRA_TITLE)).toString();
+					.put("fromStart", getIntent().getBooleanExtra("vuvo.fromStart", false)).putOpt("title", getIntent().getStringExtra(PlayerActivity.EXTRA_TITLE)).toString();
 		} catch (JSONException e) {
 			throw new IllegalStateException(e);
 		}
 		PlayerActivity.listAssets(getAssets(), "player", packaged);
 		buzzer = getSystemService(Vibrator.class);
 		addPage();
+		PlayerBars.install(this);
 		// Added after PPSSPP's own, so it is asked first.
 		getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
 			@Override
@@ -103,20 +133,13 @@ public class PspActivity extends PpssppActivity {
 		web.setHapticFeedbackEnabled(false);
 		addContentView(web, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		web.loadUrl(PlayerActivity.PAGE);
+        if(foreground)startPads();
 	}
 
 	/** Turns as the phone is set to, like the other systems: PPSSPP would follow the sensor always. */
 	@Override
 	public void setRequestedOrientation(int orientation) {
 		super.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-	}
-
-	/** A gamepad goes to PPSSPP (with its stick), never to the page. */
-	@Override
-	public boolean dispatchGenericMotionEvent(MotionEvent event) {
-		if ((event.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK)
-			return onGenericMotionEvent(event);
-		return super.dispatchGenericMotionEvent(event);
 	}
 
 	private void back() {
@@ -132,12 +155,42 @@ public class PspActivity extends PpssppActivity {
 	/** Ends PPSSPP together with the screen, as its own exit does. */
 	private void leave() {
 		if (isFinishing()) return;
+		interruptPlayback();
 		processCommand("finish", "");
 		overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
 	}
 
 	@Override
+	public boolean dispatchTouchEvent(MotionEvent event) {
+		return touch.dispatch(event);
+	}
+
+	// PPSSPP reapplies its own immersive preference on rotation, resume and emulation messages.
+	@Override
+	protected void updateSystemUiVisibility() {
+		PlayerBars.apply(this);
+	}
+
+	@Override
+	public void onWindowFocusChanged(boolean focused) {
+		super.onWindowFocusChanged(focused);
+		if (focused) PlayerBars.apply(this);
+		if (!focused) touch.flush();
+	}
+
+	@Override
+	protected void onResume() {
+		super.onResume();
+        startPads();
+		foreground = true;
+	}
+
+	@Override
 	protected void onPause() {
+        if(hardware!=null)hardware.stop();
+		foreground = false;
+		interruptPlayback();
+		touch.flush();
 		// Before PPSSPP's part, which may end the render thread that writes the save.
 		if (!PspCore.leaving(SAVE_WAIT_MS)) Log.i(TAG, "PSP: no continue save on leaving");
 		super.onPause();
@@ -145,16 +198,19 @@ public class PspActivity extends PpssppActivity {
 
 	@Override
 	protected void onDestroy() {
+		if (interruptions != null) interruptions.close();
 		PlayerActivity.open--;
 		if (web != null) {
 			web.destroy();
-			web = null;
+			if(hardware!=null){hardware.stop();hardware=null;}
+        web = null;
 		}
 		super.onDestroy();
 		if (PlayerActivity.open == 0) PspCore.end();
 	}
 
 	private final class Page extends WebViewClient {
+        @Override public void onPageFinished(WebView view,String url){if(hardware!=null)hardware.refresh();}
 		@Override
 		public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest r) {
 			String url = r.getUrl().toString();
@@ -185,7 +241,8 @@ public class PspActivity extends PpssppActivity {
 			if (web != null) {
 				((ViewGroup) web.getParent()).removeView(web);
 				web.destroy();
-				web = null;
+				if(hardware!=null){hardware.stop();hardware=null;}
+        web = null;
 			}
 			leave();
 			return true;
@@ -200,7 +257,7 @@ public class PspActivity extends PpssppActivity {
 		}
 
 		@JavascriptInterface
-		public boolean snesNative() {
+		public boolean coreNative(String kind) {
 			return false;
 		}
 
@@ -237,7 +294,15 @@ public class PspActivity extends PpssppActivity {
 		}
 
 		@JavascriptInterface
+		public void pspAudio(boolean start) {
+			if (current.get() != PspActivity.this || interruptions == null) return;
+			if (start && foreground && interruptions.take()) PspCore.audio(true);
+			else { PspCore.audio(false); interruptions.drop(); }
+		}
+
+		@JavascriptInterface
 		public int pspAsk(String what, String value) {
+			if ("pause".equals(what) || "reset".equals(what)) pspAudio(false);
 			return PspCore.ask(what, value);
 		}
 

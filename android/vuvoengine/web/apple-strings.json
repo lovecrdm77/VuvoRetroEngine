@@ -1,0 +1,218 @@
+{
+ "화면 방식": {
+  "en": "Display mode",
+  "ja": "表示方式",
+  "es": "Modo de pantalla",
+  "pt": "Modo de vídeo",
+  "fr": "Mode d’affichage",
+  "de": "Bildmodus",
+  "zh": "显示模式"
+ },
+ "컬러(RGB)": {
+  "en": "Color (RGB)",
+  "ja": "カラー（RGB）",
+  "es": "Color (RGB)",
+  "pt": "Cor (RGB)",
+  "fr": "Couleur (RVB)",
+  "de": "Farbe (RGB)",
+  "zh": "彩色（RGB）"
+ },
+ "컬러(합성, 선명)": {
+  "en": "Color (sharp composite)",
+  "ja": "カラー（コンポジット・鮮明）",
+  "es": "Color (compuesto nítido)",
+  "pt": "Cor (composto nítido)",
+  "fr": "Couleur (composite net)",
+  "de": "Farbe (Composite, scharf)",
+  "zh": "彩色（复合，清晰）"
+ },
+ "컬러(TV)": {
+  "en": "Color (TV)",
+  "ja": "カラー（テレビ）",
+  "es": "Color (TV)",
+  "pt": "Cor (TV)",
+  "fr": "Couleur (TV)",
+  "de": "Farbe (TV)",
+  "zh": "彩色（电视）"
+ },
+ "흑백": {
+  "en": "Black and white",
+  "ja": "白黒",
+  "es": "Blanco y negro",
+  "pt": "Preto e branco",
+  "fr": "Noir et blanc",
+  "de": "Schwarzweiß",
+  "zh": "黑白"
+ },
+ "녹색": {
+  "en": "Green",
+  "ja": "緑",
+  "es": "Verde",
+  "pt": "Verde",
+  "fr": "Vert",
+  "de": "Grün",
+  "zh": "绿色"
+ },
+ "호박색": {
+  "en": "Amber",
+  "ja": "琥珀色",
+  "es": "Ámbar",
+  "pt": "Âmbar",
+  "fr": "Ambre",
+  "de": "Bernstein",
+  "zh": "琥珀色"
+ },
+ "줄 효과": {
+  "en": "Scanlines",
+  "ja": "走査線",
+  "es": "Líneas de barrido",
+  "pt": "Linhas de varredura",
+  "fr": "Lignes de balayage",
+  "de": "Scanlines",
+  "zh": "扫描线"
+ },
+ "디스크 빨리 읽기": {
+  "en": "Fast disk reads",
+  "ja": "ディスク高速読み込み",
+  "es": "Lectura rápida de disco",
+  "pt": "Leitura rápida de disco",
+  "fr": "Lecture rapide des disquettes",
+  "de": "Schneller Diskettenzugriff",
+  "zh": "快速读盘"
+ },
+ "본체 속도": {
+  "en": "CPU speed",
+  "ja": "CPU速度",
+  "es": "Velocidad de CPU",
+  "pt": "Velocidade da CPU",
+  "fr": "Vitesse du processeur",
+  "de": "CPU-Geschwindigkeit",
+  "zh": "处理器速度"
+ },
+ "켬": {
+  "en": "On",
+  "ja": "オン",
+  "es": "Sí",
+  "pt": "Sim",
+  "fr": "Activé",
+  "de": "Ein",
+  "zh": "开"
+ },
+ "저장 실패": {
+  "en": "Save failed",
+  "ja": "保存失敗",
+  "es": "Error al guardar",
+  "pt": "Falha ao salvar",
+  "fr": "Échec de l’enregistrement",
+  "de": "Speichern fehlgeschlagen",
+  "zh": "保存失败"
+ },
+ "마크": {
+  "en": "Mark",
+  "ja": "マーク",
+  "es": "Marcar",
+  "pt": "Marcar",
+  "fr": "Marquer",
+  "de": "Markieren",
+  "zh": "标记"
+ },
+ "리콜": {
+  "en": "Go back to mark",
+  "ja": "マークに戻る",
+  "es": "Volver a la marca",
+  "pt": "Voltar à marca",
+  "fr": "Revenir à la marque",
+  "de": "Zurück zur Markierung",
+  "zh": "回到标记"
+ },
+ "리콜 취소": {
+  "en": "Undo going back",
+  "ja": "戻るのを取り消す",
+  "es": "Deshacer la vuelta",
+  "pt": "Desfazer a volta",
+  "fr": "Annuler le retour",
+  "de": "Rücksprung aufheben",
+  "zh": "撤销返回"
+ },
+ "아직 마크가 없습니다": {
+  "en": "No mark yet",
+  "ja": "まだマークがありません",
+  "es": "Aún no hay ninguna marca",
+  "pt": "Ainda não há marca",
+  "fr": "Aucune marque pour l’instant",
+  "de": "Noch keine Markierung",
+  "zh": "还没有标记"
+ },
+ "마크했습니다": {
+  "en": "Marked",
+  "ja": "マークしました",
+  "es": "Marcado",
+  "pt": "Marcado",
+  "fr": "Marqué",
+  "de": "Markiert",
+  "zh": "已标记"
+ },
+ "마크하지 못했습니다.": {
+  "en": "Could not mark this moment.",
+  "ja": "マークできませんでした。",
+  "es": "No se pudo marcar.",
+  "pt": "Não foi possível marcar.",
+  "fr": "Impossible de marquer.",
+  "de": "Markieren fehlgeschlagen.",
+  "zh": "无法标记。"
+ },
+ "마크로 돌아갔습니다": {
+  "en": "Back at the mark",
+  "ja": "マークに戻りました",
+  "es": "De vuelta en la marca",
+  "pt": "De volta à marca",
+  "fr": "Retour à la marque",
+  "de": "Zurück an der Markierung",
+  "zh": "已回到标记"
+ },
+ "리콜을 취소했습니다": {
+  "en": "Going back undone",
+  "ja": "戻るのを取り消しました",
+  "es": "Vuelta deshecha",
+  "pt": "Volta desfeita",
+  "fr": "Retour annulé",
+  "de": "Rücksprung aufgehoben",
+  "zh": "已撤销返回"
+ },
+ "돌아가지 못했습니다.": {
+  "en": "Could not go back.",
+  "ja": "戻れませんでした。",
+  "es": "No se pudo volver.",
+  "pt": "Não foi possível voltar.",
+  "fr": "Impossible de revenir.",
+  "de": "Zurückgehen fehlgeschlagen.",
+  "zh": "无法返回。"
+ },
+ "위 화면 크게": {
+  "en": "Large top screen",
+  "ja": "上画面を大きく",
+  "es": "Pantalla superior grande",
+  "pt": "Tela superior grande",
+  "fr": "Grand écran supérieur",
+  "de": "Oberer Bildschirm groß",
+  "zh": "放大上屏"
+ },
+ "아래 화면 크게": {
+  "en": "Large bottom screen",
+  "ja": "下画面を大きく",
+  "es": "Pantalla inferior grande",
+  "pt": "Tela inferior grande",
+  "fr": "Grand écran inférieur",
+  "de": "Unterer Bildschirm groß",
+  "zh": "放大下屏"
+ },
+ "두 화면 같게": {
+  "en": "Both screens alike",
+  "ja": "両画面を同じ大きさ",
+  "es": "Pantallas iguales",
+  "pt": "Telas iguais",
+  "fr": "Écrans identiques",
+  "de": "Beide gleich groß",
+  "zh": "两屏同样大小"
+ }
+}

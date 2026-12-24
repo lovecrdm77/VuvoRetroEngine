@@ -55,8 +55,8 @@ import java.util.zip.ZipOutputStream;
  * cache before a byte goes to the player's file, and a file to restore is checked whole before use.
  */
 final class SaveBackup {
-	private static final int CREATE = 41, OPEN = 42, FORMAT = 1, MAX_ENTRIES = 40000;
-	private static final long MAX_BYTES = 4L << 30;
+	private static final int CREATE = 41, OPEN = 42, FORMAT = 1, MAX_ENTRIES = 200_000;
+	private static final long MAX_BYTES = 64L << 30;
 	private static final String TAG = "VuvoRetroEngine", INFO = "vuvoretro-saves.json";
 	private static final String ROOT = "https://appassets.androidplatform.net/";
 	private static final String[] PSP = {"SAVEDATA", "PPSSPP_STATE"};
@@ -72,6 +72,8 @@ final class SaveBackup {
 	private volatile Uri target;
 	/** Backup being put back. */
 	private volatile ZipFile source;
+	/** PSP files of that backup, written as ".part" beside their places. */
+	private final java.util.List<File> parts = Collections.synchronizedList(new java.util.ArrayList<>());
 
 	SaveBackup(Activity owner) {
 		this.owner = owner;
@@ -145,6 +147,8 @@ final class SaveBackup {
 			out.close();
 			out = null;
 		}
+		// What could not be put back later is not given out as a backup: the same check as before a restore.
+		try (ZipFile made = new ZipFile(temp)) { check(made); }
 		if (items == 0 && psp == 0) {
 			drop();
 			ui(() -> tell(R.string.vr_saves_none));
@@ -175,6 +179,10 @@ final class SaveBackup {
 
 	/** Clears what a run left: the cache copy, and after a failed backup the empty file it was meant for. */
 	private void drop() {
+		synchronized (parts) {
+			for (File f : parts) new File(f.getPath() + ".part").delete();
+			parts.clear();
+		}
 		synchronized (this) {
 			if (out != null) { try { out.close(); } catch (IOException ignored) { } }
 			out = null;
@@ -209,6 +217,8 @@ final class SaveBackup {
 			ui(() -> tell(R.string.vr_saves_not_backup));
 			return;
 		}
+		// All of it has to fit beside what is there, so that nothing stops halfway.
+		if (owner.getFilesDir().getUsableSpace() < info.getLong("total") + (64L << 20)) throw new IOException("no space");
 		String when = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(info.getLong("created")));
 		String message = owner.getString(R.string.vr_saves_confirm, when, info.getInt("games"), info.getInt("psp"));
 		ui(() -> {
@@ -218,7 +228,7 @@ final class SaveBackup {
 					.setPositiveButton(R.string.vr_saves_restore, (d, w) -> {
 						busy = null;
 						busy(R.string.vr_saves_restoring);
-						page("restore");
+						work(() -> { preparePsp(); page("restore"); });
 					}).show();
 		});
 	}
@@ -249,7 +259,7 @@ final class SaveBackup {
 			}
 		}
 		if (json != items || bin != items || psp != info.getInt("psp")) throw new ZipException("incomplete");
-		return info;
+		return info.put("total", total);
 	}
 
 	/** "psp/SAVEDATA/X/Y" as a path below the PSP folder; anything that could leave it is refused. */
@@ -261,22 +271,30 @@ final class SaveBackup {
 		return name.substring(4);
 	}
 
-	/** The page has written its rows: now the PSP files, each swapped in whole. */
-	private void finishRestore() throws IOException {
+	/** The PSP files beside the ones in use, before the page changes anything: what can fail, fails here. */
+	private void preparePsp() throws IOException {
 		File base = pspFolder(owner);
 		String inside = base.getCanonicalPath() + File.separator;
+		parts.clear();
 		for (ZipEntry e : Collections.list(source.entries())) {
 			if (!e.getName().startsWith("psp/")) continue;
 			File file = new File(base, pspName(e.getName())), part = new File(file.getPath() + ".part");
 			if (!file.getCanonicalPath().startsWith(inside)) throw new IOException("psp path");
 			File dir = file.getParentFile();
 			if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("psp folder");
+			parts.add(file);
 			try (InputStream in = source.getInputStream(e); OutputStream to = new FileOutputStream(part)) { copy(in, to, MAX_BYTES); }
-			Files.move(part.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
 		}
+	}
+
+	/** The page has written its rows: now the PSP files take their places. left: saves this version cannot open. */
+	private void finishRestore(int left) throws IOException {
+		for (File file : parts) Files.move(new File(file.getPath() + ".part").toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+		parts.clear();
 		closeSource();
 		drop();
-		ui(() -> tell(R.string.vr_saves_restored));
+		ui(() -> tell(left > 0 ? owner.getString(R.string.vr_saves_restored) + "\n\n" + owner.getString(R.string.vr_saves_left, left)
+				: owner.getString(R.string.vr_saves_restored)));
 	}
 
 	private void closeSource() {
@@ -308,7 +326,7 @@ final class SaveBackup {
 			String path = String.valueOf(r.getUrl().getPath());
 			boolean ours = "GET".equals(r.getMethod()) && r.getUrl().toString().startsWith(ROOT);
 			try {
-				if (ours && (path.equals("/player/saves.html") || path.equals("/player/saves.js")))
+				if (ours && (path.equals("/player/saves.html") || path.equals("/player/saves.js") || path.equals("/player/engines.js")))
 					return answer(path.endsWith(".js") ? "application/javascript" : "text/html", owner.getAssets().open(path.substring(1)));
 				ZipFile zip = source;
 				if (ours && zip != null && path.startsWith("/vr/")) {
@@ -375,9 +393,9 @@ final class SaveBackup {
 		}
 
 		@JavascriptInterface
-		public void done(int items, int games) {
+		public void done(int items, int games, int left) {
 			boolean back = source != null;
-			work(() -> { if (back) finishRestore(); else finish(items, games); });
+			work(() -> { if (back) finishRestore(left); else finish(items, games); });
 		}
 
 		@JavascriptInterface
@@ -423,6 +441,10 @@ final class SaveBackup {
 	}
 
 	private void tell(int text) {
+		tell(owner.getString(text));
+	}
+
+	private void tell(String text) {
 		idle();
 		new AlertDialog.Builder(owner).setMessage(text).setPositiveButton(android.R.string.ok, null).show();
 	}

@@ -1,0 +1,10 @@
+melonDS 1.1
+https://github.com/melonDS-emu/melonDS.git
+b86390e4428bf38ce4c1ce0e9ca446d6d25955e8
+
+GPL-3.0-or-later. The unmodified core is built without the Qt UI or OpenGL.
+The ARM64 emitter uses Dolphin code (GPL-2.0-or-later). See src/FreeBIOS.h
+for the replacement BIOS licence and src/teakra/LICENSE for Teakra (MIT).
+The player includes the notices in web/core-notices.js. The port provides no
+host filesystem, networking, microphone or camera. It supports the DS, not DSi.
+Use build.sh with NDK 27.2.12479018, CMake 3.22.1 and Ninja.

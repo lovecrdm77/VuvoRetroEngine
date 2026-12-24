@@ -2,6 +2,9 @@
 // The check service's WebView is not attached to a window, so the page counts as hidden and the
 // browser would slow its timers to about one per second. Here timers are kept by a small worker
 // (worker timers are not slowed) and zero delays run on a message channel.
+// This page shows no text, so it carries no translations; the shared files still call T() while they
+// load (without it the ZIP, arcade and Nintendo DS readers were missing here and good games failed).
+globalThis.T ??= (text,values) => String(text).replace(/\{(\d+)\}/g,(m,i) => values?.[i] ?? '');
 (() => {
   'use strict';
   const nativeSet = globalThis.setTimeout.bind(globalThis), nativeClear = globalThis.clearTimeout.bind(globalThis);

@@ -10,9 +10,10 @@
   // const slot = await current.snapshot(); await current.restore(slot, {signal});
   // await current.reset(); current.close();
   const keys = Object.freeze({A:1, B:2, Select:4, Start:8, Right:16, Left:32,
-    Up:64, Down:128, R:256, L:512, X:1024, Y:2048});
+    Up:64, Down:128, R:256, L:512, X:1024, Y:2048, L2:4096, R2:8192});
   // Build-time allowlist. Review licensing, worker protocol, input, display,
   // audio and save compatibility before adding a definition. No URL loader.
+  const nativeNds = !!(globalThis.VuvoRetroEngine ?? globalThis.VuvoRetroCheckHost)?.coreNative?.('nds');
   const definitions = [{
     engine:Object.freeze({id:'mgba',version:'0.3.1',license:'MPL-2.0 (mGBA)'}),
     targets:[
@@ -35,9 +36,42 @@
     targets:[{system:'snes',platform:0,extensions:['.sfc','.smc','.fig','.swc'],display:[512,448],mask:4095,
       limits:{rom:0x400200,state:0x180000,sram:0x20000}}]
   },{
-    engine:Object.freeze({id:'skyemu',version:'e339dc73ef72-v1',license:'MIT'}),
+    engine:Object.freeze(nativeNds ? {id:'melonds',version:'1.1-b86390e4-v1',license:'GPL-3.0-or-later'} : {id:'skyemu',version:'e339dc73ef72-v1',license:'MIT'}),
     targets:[{system:'nds',platform:0,extensions:['.nds'],display:[256,384],mask:4095,
-      limits:{rom:512*1024*1024,state:12*1024*1024,sram:8*1024*1024}}]
+      limits:{rom:512*1024*1024,state:(nativeNds?16:12)*1024*1024,sram:8*1024*1024}}]
+  },{
+    // Mega Drive and PC Engine (2026-12-19): run in the VuvoRetro Engine app itself (native-cores.js),
+    // never in a page. R is the C button and L is Z; the pad's MODE button is left out.
+    engine:Object.freeze({id:'blastem',version:'b910633a2564-v1',license:'GPL-3.0-or-later (BlastEm)'}),
+    targets:[{system:'md',platform:0,extensions:['.md','.gen','.smd'],display:[320,224],mask:4091,
+      limits:{rom:16*1024*1024+512,state:4*1024*1024,sram:1024*1024}}]
+  },{
+    engine:Object.freeze({id:'geargrafx',version:'54476cf109e8-v1',license:'GPL-3.0-or-later (Geargrafx)'}),
+    targets:[{system:'pce',platform:0,extensions:['.pce','.sgx'],display:[256,240],mask:255,
+      limits:{rom:8*1024*1024+512,state:4*1024*1024,sram:256*1024}}]
+  },{
+    // PlayStation (2026-12-19): the discs stay where they are and the app's core reads them itself;
+    // the page only holds a short text that names the game (RetroCarts.disc), hence the small limit.
+    engine:Object.freeze({id:'pcsx-rearmed',version:'e18c57469424-v1',license:'GPL-2.0-or-later (PCSX ReARMed)'}),
+    targets:[{system:'psx',platform:0,extensions:['.cue','.chd','.pbp','.bin','.img','.iso','.ccd','.mds','.m3u'],display:[320,240],mask:16383,
+      limits:{rom:4096,state:8*1024*1024,sram:128*1024}}]
+  },{
+    // MSX (2026-12-20): cartridges and disks with the computer's own ROMs; the engine page puts them
+    // into one block for the app's core and here only a short text names the game, as with PlayStation.
+    engine:Object.freeze({id:'bluemsx',version:'75de53a3c851-v1',license:'GPL-2.0-or-later (blueMSX)'}),
+    targets:[{system:'msx',platform:0,extensions:['.rom','.mx1','.mx2','.dsk','.di1','.di2'],display:[256,212],mask:4095,
+      limits:{rom:4096,state:16*1024*1024,sram:8*1024*1024}}]
+  },{
+    // Apple II (2026-12-20): 5.25" disks with the computer's own ROMs, one block as with the MSX.
+    engine:Object.freeze({id:'applewin',version:'b218caa6e7fb-v1',license:'GPL-2.0-or-later (AppleWin)'}),
+    targets:[{system:'apple2',platform:0,extensions:['.woz','.dsk','.do','.po','.nib','.2mg'],display:[560,192],mask:4095 & ~(keys.L | keys.R),
+      limits:{rom:4096,state:16*1024*1024,sram:8*1024*1024}}]
+  },{
+    // DOS (2026-12-20): the game's ZIP stays where it is and the app's core reads it there; here only
+    // a short text names the game. The state is a whole PC's memory, packed.
+    engine:Object.freeze({id:'dosbox-pure',version:'a4a0bab-v1',license:'GPL-2.0-or-later (DOSBox Pure)'}),
+    targets:[{system:'dos',platform:0,extensions:['.dosz'],display:[640,480],mask:16383,
+      limits:{rom:4096,state:64*1024*1024,sram:64*1024*1024}}]
   },{
     // VuvoRetro arcade build: MAME 0.244 in the mame0244-build27 browser build. It runs on the
     // page through arcade-player.js (RetroMame), not as a worker; this entry gives the library
@@ -77,6 +111,7 @@
         && typeof Blob === 'function' && typeof globalThis.URL?.createObjectURL === 'function'};
   }
   const aborted = () => new DOMException(T("취소했습니다."), 'AbortError');
+  const refusal = text => Object.assign(new Error(text),{refused:true});
   function channel(factory) {
     const worker = factory();
     let pending, closed = false;
@@ -95,6 +130,8 @@
     worker.onerror = worker.onmessageerror = () => close(new Error(T("엔진 작업 오류")));
     worker.onmessage = ({data}) => {
       if (data?.error) close(new Error(data.error));
+      // Not done, but the game goes on: a save there was no room for, a disc that is not there.
+      else if (data?.refused) pending?.(refusal(data.refused));
       else pending?.(null, data.value);
     };
     function call(data, transfer = [], signal) {
@@ -102,7 +139,7 @@
       return new Promise((resolve, reject) => {
         const abort = () => close(aborted());
         const timer = setTimeout(() => close(new Error(T("엔진 응답 시간 초과"))),
-          data.op === 'open' ? 20000 : 5000);
+          data.op === 'open' || data.op === 'load' ? 20000 : 5000);
         pending = (err, result) => {
           pending = null;
           clearTimeout(timer);
@@ -143,7 +180,7 @@
     }
     if (limits && bytes.byteLength > limits.rom) throw new Error(T("지원하는 게임 용량을 넘었습니다."));
     let rom = source ? bytes : bytes instanceof ArrayBuffer ? new Uint8Array(bytes.slice(0)) : new Uint8Array(bytes);
-    let active, candidate, busy = false, closed = false;
+    let active, candidate, busy = false, closed = false, discs = null;
     async function prepare(backup, signal) {
       if (signal?.aborted) throw aborted();
       if (limits && backup !== null) {
@@ -151,7 +188,8 @@
         // of much larger buffers. The core verifies exact sizes and hashes.
         const {system:target,engine:version,romHash,checksum,state,sram} = backup;
         const hash = v => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
-        if (target !== system || version !== engine.id+'@'+engine.version ||
+        const legacy = system === 'nds' && nativeNds && version === 'skyemu@e339dc73ef72-v1';
+        if (target !== system || (!legacy && version !== engine.id+'@'+engine.version) ||
             !hash(romHash) || !hash(checksum) || !(state instanceof Uint8Array) ||
             !state.length || state.length > limits.state ||
             !(sram instanceof Uint8Array) || sram.length > limits.sram) {
@@ -171,11 +209,12 @@
       }
       const next = candidate = channel(factory);
       try {
-        await next.call({op:'open', system, platform, rom:copy, backup, expected:source?.id},
+        const opened = await next.call({op:'open', system, platform, rom:copy, backup, expected:source?.id},
           [copy.buffer], signal);
         if (closed || signal?.aborted) throw aborted();
         const previous = active;
         active = next;
+        discs = opened?.discs ?? null;
         previous?.close();
       } catch (error) {
         next.close(error);
@@ -191,6 +230,8 @@
     }
     return Object.freeze({
       system, engine,
+      // The app's core holds one game at a time: another one that opens takes this one's place.
+      single:factory.single === true,
       frame(mask = 0,pen = null) {
         return exclusive(() => {
           if (!Number.isInteger(mask) || mask < 0 || mask > allowed || (mask & ~allowed)) {
@@ -201,11 +242,41 @@
             if (!Number.isInteger(x) || !Number.isInteger(y) || x<0 || y<0 || x>255 || y>191) throw new RangeError(T("터치 화면 밖입니다."));
             return active.call({op:'frame',mask,pen:{x,y}});
           }
-          return active.call({op:'frame', mask});
+          // The home computers have a keyboard: pen carries {keys: one bit a key, skip: frames to run unseen first,
+          // touch: the fingers on the picture of a DOS game, 5 bytes}.
+          const computer = system==='msx' || system==='apple2' || system==='dos';
+          const made = computer && pen ? active.call({op:'frame',mask,keys:pen.keys ?? null,skip:pen.skip | 0,touch:pen.touch ?? null}) :
+            active.call({op:'frame', mask});
+          if (!computer) return made;
+          // They also put in the disk a game waits for by themselves: every picture tells which one is in.
+          return made.then(v => {
+            if (discs && v.disc !== undefined && v.disc !== discs.index) {
+              discs = {...discs,index:v.disc};
+              dispatchEvent(new CustomEvent('vuvoretro-disc',{detail:v.disc}));
+            }
+            return v;
+          });
         });
       },
-      reset: () => exclusive(() => active.call({op:'reset'})),
-      snapshot: () => exclusive(() => active.call({op:'snapshot'})),
+      // A game on several discs: {count,index} of the one in the drive, else null.
+      discs: () => discs && {...discs},
+      disc: index => exclusive(async () => { discs = (await active.call({op:'disc',index})).discs; }),
+      // list: a DOS game starts again with the list of its programs.
+      reset: (list = false) => exclusive(() => active.call({op:'reset',list:list === true})),
+      // A DOS game: prepare() takes its memory at once, snapshot(true) gets it packed a little later.
+      prepare: () => exclusive(() => active.call({op:'prepare'})),
+      snapshot: (early = false, background = false) => exclusive(async () => {
+        const made = await active.call({op:'snapshot',early:early === true,background:background === true});
+        // What could not be loaded again (the same limits as in prepare) must not replace an older save.
+        if (limits && (made.state.length > limits.state || made.sram.length > limits.sram)) throw refusal(T("저장할 내용이 너무 커서 저장하지 못했습니다."));
+        return made;
+      }),
+      // Back to a moment of this same run (a mark of the player's). Refused: the game goes on as it was.
+      load: backup => exclusive(async () => {
+        if (engine.id === 'skyemu') throw refusal(T("이 게임은 상태를 저장할 수 없습니다."));
+        const now = await active.call({op:'load',backup});
+        if (now?.discs) discs = now.discs;
+      }),
       restore(backup, {signal} = {}) {
         return exclusive(() => {
           if (!backup || !(backup.state instanceof Uint8Array) || !backup.state.length ||

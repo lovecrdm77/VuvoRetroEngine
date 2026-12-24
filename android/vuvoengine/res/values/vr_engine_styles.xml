@@ -6,14 +6,21 @@
         <item name="android:statusBarColor">@color/vr_engine_night</item>
         <item name="android:navigationBarColor">@color/vr_engine_night</item>
     </style>
-    <style name="VrEnginePlay" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+    <bool name="vr_player_fullscreen">false</bool>
+    <style name="VrEnginePlay" parent="VrEngineDark">
         <item name="android:windowBackground">@color/vr_engine_night</item>
         <item name="android:navigationBarColor">@color/vr_engine_night</item>
+        <item name="android:windowFullscreen">@bool/vr_player_fullscreen</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/vr_engine_night</item>
         <item name="android:windowAnimationStyle">@style/VrEngineFade</item>
     </style>
     <!-- PSP: the same look; PpssppActivity needs an AppCompat theme. -->
     <style name="VrEnginePsp" parent="ppsspp_style">
         <item name="android:windowBackground">@color/vr_engine_night</item>
+        <item name="android:windowFullscreen">@bool/vr_player_fullscreen</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/vr_engine_night</item>
         <item name="android:windowAnimationStyle">@style/VrEngineFade</item>
     </style>
     <style name="VrEngineFade" parent="@android:style/Animation.Activity">

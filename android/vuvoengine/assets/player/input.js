@@ -5,21 +5,23 @@
   // those controls only. UI dialogs outside root should call player.pause().
   const K = RetroEngines.keys;
   const arrows = {ArrowUp:K.Up,ArrowDown:K.Down,ArrowLeft:K.Left,ArrowRight:K.Right};
-  const shortcuts = {A:'Z',B:'X',X:'C',Y:'V',L:'A',R:'S',Start:'Enter',Select:'Shift'};
+  const shortcuts = {A:'Z',B:'X',X:'C',Y:'V',L:'A',R:'S',L2:'Q',R2:'W',Start:'Enter',Select:'Shift'};
   // Touch controls the player chose (2026-12-18): size, see-through, height, distance from the
   // edge, vibration and turbo buttons. Kept on this device only.
-  const TOUCH_KEY = 'vuvoretro-touch-v1';
+  const TOUCH_KEY = 'vuvoretro-touch-v1', TOUCH_MOST = 0.7;
   function touchPrefs() {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(TOUCH_KEY) || '{}') || {}; } catch {}
     const num = (v,lo,hi,d) => v !== undefined && v !== null && Number.isFinite(+v) ? Math.min(hi,Math.max(lo,+v)) : d;
-    return {size:num(saved.size,0.7,1.4,1),opacity:num(saved.opacity,0.2,1,0.72),
+    // size: of the largest (TOUCH_MOST). What was saved before 1.1.0 as "size" went from 0.7 to 1.4 of a
+    // larger stick; every one of those is the largest now (owner 2026-12-20: the old 70 % is the new 100 %).
+    return {fit:num(saved.fit,0.6,1,1),opacity:num(saved.opacity===0.72 ? 1 : saved.opacity,0.2,1,1),
       lift:num(saved.lift,-60,160,0),inset:num(saved.inset,0,120,0),
       vibrate:['off','light','strong'].includes(saved.vibrate) ? saved.vibrate : 'light',
       // Auto fire (2026-12-18): switched on and off from the top bar; the chosen buttons (A and B
       // until the player picks others) repeat by themselves while held.
       auto:saved.auto === true,
-      turbo:Array.isArray(saved.turbo) ? saved.turbo.filter(k => ['A','B','X','Y','L','R'].includes(k)) : ['A','B']};
+      turbo:Array.isArray(saved.turbo) ? saved.turbo.filter(k => ['A','B','X','Y','L','R','L2','R2'].includes(k)) : ['A','B']};
   }
   function setTouch(patch) {
     const next = patch === null ? {} : {...touchPrefs(),...patch};
@@ -30,7 +32,7 @@
   function applyTouch(root,p) {
     const s = root.style;
     if (!s) return;
-    s.setProperty('--touch-scale',String(p.size));
+    s.setProperty('--touch-scale',String(Math.round(p.fit*TOUCH_MOST*1000)/1000));
     s.setProperty('--touch-opacity',String(p.opacity));
     s.setProperty('--touch-lift',p.lift+'px');
     s.setProperty('--touch-inset',p.inset+'px');
@@ -43,9 +45,19 @@
       labels.B = '2';
       if (system === 'sms') labels.Start = 'PAUSE';
     }
+    if (system === 'md') { labels.R = 'C'; labels.L = 'Z'; }
+    if (system === 'psx') Object.assign(labels,{A:'○',B:'×',X:'△',Y:'□',L:'L1',R:'R1',L2:'L2',R2:'R2'});
+    // MSX: the joystick's two buttons, and the keys games ask for most.
+    if (system === 'msx') Object.assign(labels,{A:'1',B:'2',X:'Esc',Y:'⏎',L:'Shift',R:'Graph',Start:'F1',Select:'F5'});
+    // Apple II: the joystick's two buttons; a game that does not look at it gets space and RETURN.
+    if (system === 'apple2') Object.assign(labels,{A:'1',B:'2',X:'Esc',Y:'⏎',Start:'⏎',Select:'Esc'});
+    // DOS: the keys games used in place of a joystick.
+    if (system === 'dos') Object.assign(labels,{A:'Alt',B:'Ctrl',X:'Space',Y:'Shift',L2:'1',L:'2',R:'3',R2:'4',Start:'⏎',Select:'Esc'});
+    if (system === 'pce') { labels.A = 'I'; labels.B = 'II'; labels.Start = 'Run'; }
     const bindings = {Move:T("방향키")};
     const keyboard = new Map(Object.entries(arrows));
-    for (const [key,code] of Object.entries(shortcuts)) {
+    const codes = system === 'md' ? {A:'Z',B:'X',R:'C',X:'A',Y:'S',L:'D',Start:'Enter'} : shortcuts;
+    for (const [key,code] of Object.entries(codes)) {
       if (!input.includes(key)) continue;
       bindings[key] = code;
       if (code === 'Shift') {
@@ -58,7 +70,9 @@
     // original two-button mapping and match the physical SNES diamond.
     // An arcade panel counts its buttons 1-4 as south, east, west, north (A B X Y here).
     const buttons = system === 'arcade' ? [K.A,K.B,K.X,K.Y] : input.includes('X') ? [K.B,K.A,K.Y,K.X] : [K.A,K.B,0,0];
-    buttons.push(K.L,K.R,0,0,K.Select,K.Start,0,0,K.Up,K.Down,K.Left,K.Right);
+    // Mega Drive: A, B and C are west, south and east; X and Y (north) and Z take the rest.
+    if (system === 'md') buttons.splice(0,4,K.B,K.R,K.A,K.Y);
+    buttons.push(...(system === 'md' ? [K.X,K.L] : [K.L,K.R]),...(input.includes('L2') ? [K.L2,K.R2] : [0,0]),K.Select,K.Start,0,0,K.Up,K.Down,K.Left,K.Right);
     const mask = input.reduce((m,k) => m | K[k],0);
     return {bindings,labels,keyboard,buttons,mask};
   }
@@ -99,6 +113,7 @@
     const editable = el => el?.isContentEditable ||
       el?.closest('input,textarea,select,[role="textbox"],[contenteditable="true"]');
     listen(root,'keydown',e => {
+      if(globalThis.VuvoPads?.keyboard&&e.code!=='Escape')return;
       if (!allowed() || e.defaultPrevented || e.isComposing || editable(e.target) ||
           e.target.closest('button,a,[role="button"]')) return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.code === 'Tab') {
@@ -280,7 +295,7 @@
     listen(root,'pointerdown',e => {
       if (!allowed() || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
       // The top bar and its buttons are never game input (a tap there near A must stay a tap).
-      if (e.target.closest?.('.deck,#stopped')) return;
+      if (e.target.closest?.('.deck,#stopped,#keyboard')) return;
       let target = e.target.closest('[data-key],[data-dpad],.actions');
       if (target?.parentElement?.classList.contains('actions')) target = target.parentElement;
       if (!target) target = nearFace(e.clientX,e.clientY);
@@ -357,8 +372,9 @@
       taps = 0;
       // Keys and game pads need the play area's focus; a finger on the screen does not (2026-12-18:
       // focus moving for a moment used to drop a held pad until the finger was lifted).
+      if(globalThis.VuvoPads)mask |= VuvoPads.mask() & controls.mask;
       if (document.activeElement === root) {
-        mask |= gamepad(controls);
+        if(!globalThis.VuvoPads)mask |= gamepad(controls);
         for (const code of keys) mask |= keyboard.get(code);
       } else if (keys.size) keys.clear();
       let held = 0;

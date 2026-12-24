@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vr_engine_name">VuvoRetro Engine (Add-on)</string>
-    <string name="vr_engine_about">VuvoRetro Engine 用于运行您在 VuvoRetro 应用中选择的游戏。请打开 VuvoRetro 并选择游戏。\n\n游戏存档保存在本应用中。卸载本应用或更换手机前，请在下方将存档备份为一个文件。\n\n本应用是依据 GNU General Public License 3.0 或更高版本发布的自由软件。引擎：PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) 等，完整列表见源代码。\n源代码：https://github.com/lovecrdm77/VuvoRetroEngine</string>
+    <string name="vr_engine_about">VuvoRetro Engine 用于运行您在 VuvoRetro 应用中选择的游戏。请打开 VuvoRetro 并选择游戏。\n\n游戏存档保存在本应用中。卸载本应用或更换手机前，请在下方将存档备份为一个文件。\n\n本应用是依据 GNU General Public License 3.0 或更高版本发布的自由软件。引擎：PPSSPP, PCSX ReARMed, blueMSX·AppleWin (GPL-2.0-or-later), bsnes, BlastEm, Geargrafx (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) 等，完整列表见源代码。\n源代码：https://github.com/lovecrdm77/VuvoRetroEngine</string>
     <string name="vr_engine_need">VuvoRetro Engine 是 VuvoRetro 的配套应用，无法单独运行游戏。请点击下方按钮安装免费应用 VuvoRetro。安装后，只需打开 VuvoRetro 即可。</string>
     <string name="vr_engine_get">安装 VuvoRetro</string>
     <string name="vr_engine_unsupported">此引擎版本暂不支持该类型的游戏。</string>
@@ -15,6 +15,7 @@
     <string name="vr_saves_restoring">正在检查并恢复存档…</string>
     <string name="vr_saves_backed_up">备份文件已保存。为安全起见，建议在云端或其他设备上再保留一份。</string>
     <string name="vr_saves_restored">存档已恢复。</string>
+    <string name="vr_saves_left">%d 个存档来自其他版本，无法使用，因此没有恢复。原位置的存档保持不变。</string>
     <string name="vr_saves_none">还没有可备份的存档。</string>
     <string name="vr_saves_not_backup">这不是 VuvoRetro 备份文件，或文件已损坏。您的存档没有更改。</string>
     <string name="vr_saves_playing">有游戏正在打开。请关闭游戏后重试。</string>

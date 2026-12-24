@@ -1,0 +1,23 @@
+/* The popup lives in the same top layer as its modal dialog. */
+#sheet button.picker,#msxGen.picker {
+  display:inline-grid;grid-template-columns:minmax(0,auto) 7px;align-items:center;gap:9px;
+  width:max-content;max-width:100%;min-width:0;min-height:44px;justify-self:start;align-self:flex-start;
+  padding:6px 12px;border:2px solid #10132b;border-radius:22px;color:#10132b;background:white;
+  font:inherit;font-size:.9rem;font-weight:700;text-align:left;white-space:normal;line-height:1.25;
+}
+#sheet button.picker span {overflow-wrap:anywhere}
+#sheet .touchRow:has(.picker) {grid-template-columns:minmax(4em,max-content) minmax(0,1fr);align-items:center}
+#sheet .touchRow .picker {grid-column:2}
+.picker::after {content:"";border:solid currentColor;border-width:0 2px 2px 0;width:6px;height:6px;transform:translateY(-2px) rotate(45deg)}
+.picker[aria-expanded=true]::after {transform:translateY(2px) rotate(225deg)}
+.pickList {position:fixed;box-sizing:border-box;z-index:10000;background:white;color:#10132b;margin:0;padding:0;
+  overflow:auto;overscroll-behavior:contain;border:2px solid #10132b;border-radius:14px;box-shadow:0 5px 18px #03102742}
+.pickList[hidden],button.picker[hidden] {display:none!important}
+.pickList button[role=option] {position:relative;display:block;border:0;border-radius:0;box-sizing:border-box;min-height:44px;width:100%;font:inherit;
+  font-weight:650;font-size:.9rem;line-height:1.3;text-align:left;padding:6px 26px 6px 10px;background:white;color:#10132b;white-space:normal;overflow-wrap:anywhere}
+.pickList button[aria-selected=true] {background:#10132b;color:white}
+.pickList button[aria-selected=true]::after {content:"✓";position:absolute;right:8px;top:50%;transform:translateY(-50%)}
+.pickList button:focus-visible {outline:3px solid #e88926;outline-offset:-3px}
+@media (max-width:420px) {
+  #sheet .touchRow:has(.picker) {display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+}

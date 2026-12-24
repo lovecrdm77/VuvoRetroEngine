@@ -1,0 +1,28 @@
+VuvoRetro Engine for Windows (x64)
+
+VuvoRetroEngine.exe and VuvoPads.dll are free software under the GNU General Public License, version 3 or (at your
+option) any later version. See COPYING. There is no warranty. Their complete source is in the Source folder beside this
+file, with build instructions in Source/README.md, and in the folder Windows/VuvoRetro of
+https://github.com/lovecrdm77/VuvoRetroEngine
+
+The program loads one DLL from Cores for the game being played. Every DLL is a separate project under its own licence.
+The list below names the project, its licence and the exact source revision that the DLL was made from. The same list with
+the SHA-256 of each DLL is Source/cores.json.
+
+{{cores}}
+
+blueMSX and AppleWin were built for VuvoRetro with changes. The changes are the scripts Source/bluemsx.cjs and
+Source/applewin.cjs (with Source/AppleClock.h), which are applied to the revision named above. Source/build-applewin.sh
+builds AppleWin. AppleWin here contains no computer ROM: an Apple II game needs the player's own ROM files.
+The other DLLs are unchanged builds by the libretro project, https://buildbot.libretro.com
+
+SDL3.dll 3.4.22 with its controller list: zlib licence, see SDL3-LICENSE.txt. https://github.com/libsdl-org/SDL
+System/Machines: C-BIOS, a free replacement of the MSX firmware. Its licence is cbios.txt in each folder.
+System/Databases and the config.ini files of System/Machines: from blueMSX, GPL-2.0-or-later.
+System/PPSSPP: data files of PPSSPP, GPL-2.0-or-later.
+Lists: names and controls of the arcade games, made from the MAME source named above, GPL-2.0-or-later. They are not part
+of the library program, which only reads them.
+Source/libretro.h: MIT licence, see the file.
+Source/Firmware.h: follows src/SPI_Firmware.cpp of melonDS 1.1, GPL-3.0-or-later. https://github.com/melonDS-emu/melonDS
+
+VuvoRetro.ico is the mark of the VuvoRetro application. The source licence gives no right to the name or the logo.

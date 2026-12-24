@@ -19,7 +19,7 @@
     }
     return {values,color:palette.size>=2 && light>=96 && Math.max(...palette.values())<values.length-96,changed};
   }
-  async function boot(game,{signal,onProgress,maxMs=60000}={}) {
+  async function boot(game,{signal,onProgress,onFrame,maxMs=60000}={}) {
     const ctrl=new AbortController(), cancel=()=>ctrl.abort();
     if (signal?.aborted) throw new DOMException(T("중지했습니다."),'AbortError');
     signal?.addEventListener('abort',cancel,{once:true});
@@ -85,6 +85,7 @@
         const result=sample(ctx,session.canvas,prior);
         if(result)samples.set(t,result);
         if(result?.color){
+          if (onFrame && t >= 336) onFrame({width,height,rgba:ctx.getImageData(0,0,width,height).data});
           scenes++;
           if(prior && result.changed>=12)changes++;
           prior=result.values;

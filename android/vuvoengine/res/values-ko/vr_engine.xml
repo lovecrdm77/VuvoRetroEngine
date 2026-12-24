@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vr_engine_name">VuvoRetro Engine (Add-on)</string>
-    <string name="vr_engine_about">VuvoRetro Engine은 VuvoRetro 앱에서 고른 게임을 실행합니다. VuvoRetro를 열고 게임을 고르세요.\n\n게임 저장 기록은 이 앱에 있습니다. 이 앱을 삭제하거나 휴대폰을 바꾸기 전에 아래에서 파일 하나로 백업해 두세요.\n\nGNU General Public License 3.0 이상으로 배포하는 자유 소프트웨어입니다. 엔진: PPSSPP(GPL-2.0 이상), bsnes(GPL-3.0 이상), MAME(GPL-2.0 이상), mGBA(MPL-2.0) 등, 전체 목록은 소스에 있습니다.\n소스 코드: https://github.com/lovecrdm77/VuvoRetroEngine</string>
+    <string name="vr_engine_about">VuvoRetro Engine은 VuvoRetro 앱에서 고른 게임을 실행합니다. VuvoRetro를 열고 게임을 고르세요.\n\n게임 저장 기록은 이 앱에 있습니다. 이 앱을 삭제하거나 휴대폰을 바꾸기 전에 아래에서 파일 하나로 백업해 두세요.\n\nGNU General Public License 3.0 이상으로 배포하는 자유 소프트웨어입니다. 엔진: PPSSPP·PCSX ReARMed·blueMSX·AppleWin(GPL-2.0 이상), bsnes, BlastEm, Geargrafx(GPL-3.0 이상), MAME(GPL-2.0 이상), mGBA(MPL-2.0) 등, 전체 목록은 소스에 있습니다.\n소스 코드: https://github.com/lovecrdm77/VuvoRetroEngine</string>
     <string name="vr_engine_need">VuvoRetro Engine은 VuvoRetro 앱의 부속 앱이라 이 앱만으로는 게임을 할 수 없습니다. 아래 단추로 무료 앱 VuvoRetro를 설치하세요. 설치한 뒤에는 VuvoRetro만 열면 됩니다.</string>
     <string name="vr_engine_get">VuvoRetro 설치</string>
     <string name="vr_engine_unsupported">이 엔진 판에서 아직 지원하지 않는 게임 종류입니다.</string>
@@ -15,6 +15,7 @@
     <string name="vr_saves_restoring">저장 기록을 확인하고 복원하는 중입니다…</string>
     <string name="vr_saves_backed_up">백업 파일을 저장했습니다. 클라우드나 다른 기기에도 복사해 두면 안전합니다.</string>
     <string name="vr_saves_restored">저장 기록을 복원했습니다.</string>
+    <string name="vr_saves_left">저장본 %d개는 다른 버전에서 만든 것이라 쓸 수 없어 넣지 않았습니다. 그 자리에 있던 저장본은 그대로입니다.</string>
     <string name="vr_saves_none">백업할 저장 기록이 아직 없습니다.</string>
     <string name="vr_saves_not_backup">VuvoRetro 백업 파일이 아니거나 파일이 손상되었습니다. 저장 기록은 바뀌지 않았습니다.</string>
     <string name="vr_saves_playing">게임이 열려 있습니다. 게임을 닫은 뒤 다시 시도해 주세요.</string>

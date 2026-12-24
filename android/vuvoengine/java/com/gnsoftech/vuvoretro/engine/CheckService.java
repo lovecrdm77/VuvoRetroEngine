@@ -23,6 +23,10 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebMessagePortCompat;
+import androidx.webkit.WebViewCompat;
+
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -30,7 +34,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -48,25 +51,29 @@ public class CheckService extends Service {
 	private static final String TAG = "VuvoRetroCheck";
 	private static final String ROOT = "https://appassets.androidplatform.net/";
 	private static final String PAGE = ROOT + "player/check.html";
-	private static final Set<String> CALLERS = new HashSet<>(Arrays.asList(
-			"com.gnsoftech.vuvoretro", "com.gnsoftech.vuvoretro.p6test"));
-	private static final int MAX_FILES = 64, MAX_QUEUE = 64;
+	private static final int MAX_QUEUE = 64;
 	private static final long JOB_LIMIT = 100_000;
 
 	private static final class Job {
 		int id;
 		String request;
+		byte[] picture;  // PNG, of games that have no picture anywhere else
 		List<Uri> files = new ArrayList<>();
 		Messenger reply;
 	}
 
+	/** Asks for the names and sizes of a job's files, in order and beside the main thread. */
+	private final java.util.concurrent.ExecutorService asker = java.util.concurrent.Executors.newSingleThreadExecutor();
+	private int turn;  // a cancel or an unbind drops the jobs still being asked about
 	private final Handler ui = new Handler(Looper.getMainLooper(), this::handle);
 	private final Messenger messenger = new Messenger(ui);
 	private final ArrayDeque<Job> queue = new ArrayDeque<>();
 	private final Set<String> packaged = new HashSet<>();
 	private WebView web;
+	/** Mega Drive, PC Engine, PlayStation, MSX, Apple II and DOS games start in the app's own cores, also here. */
+	private NativeCore core;
 	private boolean ready;
-	private Job current;
+	private volatile Job current;
 	// A page that never says ready (no engines, a broken install) answers the waiting jobs.
 	private final Runnable unready = () -> {
 		if (ready || web == null) return;
@@ -89,6 +96,7 @@ public class CheckService extends Service {
 
 	@Override
 	public boolean onUnbind(Intent intent) {
+		turn++;
 		queue.clear();
 		current = null;
 		ui.removeCallbacks(overdue);
@@ -98,6 +106,7 @@ public class CheckService extends Service {
 
 	@Override
 	public void onDestroy() {
+		asker.shutdownNow();
 		drop();
 		super.onDestroy();
 	}
@@ -105,7 +114,7 @@ public class CheckService extends Service {
 	private boolean caller(int uid) {
 		String[] names = getPackageManager().getPackagesForUid(uid);
 		if (names == null) return false;
-		for (String n : names) if (CALLERS.contains(n)) return true;
+		for (String n : names) if (EngineActivity.mainApps(this).contains(n)) return true;
 		return false;
 	}
 
@@ -113,6 +122,7 @@ public class CheckService extends Service {
 		if (m.what == MSG_CANCEL) {
 			// The app is opening a game: drop the waiting checks and stop the running one.
 			if (!caller(m.sendingUid)) return true;
+			turn++;
 			for (Job j : queue) answer(j, "{\"ok\":false,\"reason\":\"busy\",\"frames\":0}");
 			queue.clear();
 			if (current != null && web != null) web.evaluateJavascript("VuvoRetroCheckPage.cancel()", null);
@@ -133,16 +143,35 @@ public class CheckService extends Service {
 			if (job.id < 0 || play == null || queue.size() >= MAX_QUEUE) throw new IllegalArgumentException("job");
 			String system = play.getStringExtra(EngineActivity.EXTRA_SYSTEM);
 			if (system == null || !EngineActivity.WEB_SYSTEMS.contains(system)) throw new IllegalArgumentException("system");
-			job.request = PlayerActivity.describe(getContentResolver(), play, job.files);
-			if (job.files.size() > MAX_FILES) throw new IllegalArgumentException("files");
 		} catch (Exception e) {
-			Log.w(TAG, "bad check: " + e);
-			answer(job, "{\"ok\":false,\"reason\":\"unavailable\",\"frames\":0}");
+			unavailable(job, e);
 			return true;
 		}
-		queue.add(job);
-		next();
+		final int mine = turn;
+		asker.execute(() -> {
+			Exception bad = null;
+			try {
+				job.request = PlayerActivity.describe(getContentResolver(), play, job.files);
+				if (b.getBoolean("shot")) job.request = new JSONObject(job.request).put("shot",true).put("retry",play.getBooleanExtra("longShot",false)).toString();
+			} catch (Exception e) {
+				bad = e;
+			}
+			final Exception problem = bad;
+			ui.post(() -> {
+				if (problem != null) unavailable(job, problem);
+				else if (mine != turn) answer(job, "{\"ok\":false,\"reason\":\"busy\",\"frames\":0}");
+				else {
+					queue.add(job);
+					next();
+				}
+			});
+		});
 		return true;
+	}
+
+	private void unavailable(Job job, Exception why) {
+		Log.w(TAG, "bad check: " + why);
+		answer(job, "{\"ok\":false,\"reason\":\"unavailable\",\"frames\":0}");
 	}
 
 	private void next() {
@@ -160,6 +189,7 @@ public class CheckService extends Service {
 		Bundle b = new Bundle();
 		b.putInt("job", job.id);
 		b.putString("result", json.length() > 400 ? "{\"ok\":false,\"reason\":\"engine\",\"frames\":0}" : json);
+		if (job.picture != null && json.contains("\"ok\":true")) b.putByteArray("picture", job.picture);
 		m.setData(b);
 		try { job.reply.send(m); } catch (RemoteException gone) { /* the app went away */ }
 	}
@@ -183,6 +213,10 @@ public class CheckService extends Service {
 
 	private void drop() {
 		ready = false;
+		if (core != null) {
+			core.close();
+			core = null;
+		}
 		if (web != null) {
 			web.destroy();
 			web = null;
@@ -230,12 +264,15 @@ public class CheckService extends Service {
 			if (!"GET".equals(r.getMethod()) || !url.startsWith(ROOT)) return denied;
 			String path = url.substring(ROOT.length());
 			try {
-				if (path.startsWith("vr/check/")) {
-					String[] part = path.substring("vr/check/".length()).split("/");
+				boolean head = path.startsWith("vr/head/"), tail = path.startsWith("vr/tail/");
+				if (head || tail || path.startsWith("vr/check/")) {
+					String[] part = path.substring(head || tail ? "vr/head/".length() : "vr/check/".length()).split("/");
 					Job job = current;
 					if (job == null || part.length != 2 || Integer.parseInt(part[0]) != job.id) return denied;
 					int n = Integer.parseInt(part[1]);
 					if (n < 0 || n >= job.files.size()) return denied;
+					if (tail) return response("application/octet-stream", 200, PlayerActivity.tail(getContentResolver(), job.files.get(n)));
+					if (head) return response("application/octet-stream", 200, PlayerActivity.head(getContentResolver(), job.files.get(n)));
 					// Large reads: the folder provider is slow with the WebView's small chunks.
 					InputStream raw = getContentResolver().openInputStream(job.files.get(n));
 					InputStream in = raw == null ? null : new java.io.BufferedInputStream(raw, 1 << 20);
@@ -287,12 +324,48 @@ public class CheckService extends Service {
 			});
 		}
 
+		/** native-cores.js asks: only the cores without a WebAssembly build. */
+		@JavascriptInterface
+		public boolean coreNative(String kind) {
+			if ("nds".equals(kind)) return NativeCore.supported() && NativeCores.LOADED && NativeNds.LOADED;
+			return "cores".equals(kind) && NativeCore.supported() && NativeCores.LOADED;
+		}
+
+		@JavascriptInterface
+		public void corePort(String kind) {
+			if (!coreNative(kind)) return;
+			ui.post(() -> {
+				if (web == null) return;
+				if (core == null) core = new NativeCore(NativeCores.door(getContentResolver(), () -> {
+					Job job = current;
+					return job == null ? new ArrayList<>() : job.files;
+				}), false);
+				WebMessagePortCompat[] pair = WebViewCompat.createWebMessageChannel(web);
+				core.adopt(pair[0]);
+				WebViewCompat.postWebMessage(web, new WebMessageCompat("vuvo-core-port", new WebMessagePortCompat[]{pair[1]}),
+						Uri.parse(ROOT.substring(0, ROOT.length() - 1)));
+			});
+		}
+
+		/** The screen of the game being checked, before done(): only the VuvoRetro app gets it. */
+		@JavascriptInterface
+		public void picture(int job, String base64) {
+			if (base64 == null || base64.length() > 400_000) return;
+			final byte[] png;
+			try { png = android.util.Base64.decode(base64, android.util.Base64.DEFAULT); } catch (IllegalArgumentException bad) { return; }
+			ui.post(() -> { if (current != null && current.id == job) current.picture = png; });
+		}
+
 		@JavascriptInterface
 		public void done(int job, String json) {
 			ui.post(() -> {
 				if (current == null || current.id != job) return;
 				ui.removeCallbacks(overdue);
-				answer(current, json == null ? "{\"ok\":false,\"reason\":\"engine\",\"frames\":0}" : json);
+				String result = json == null ? "{\"ok\":false,\"reason\":\"engine\",\"frames\":0}" : json;
+				// A game on the screen has the core: its check waits for the next time instead of failing.
+				if (NativeCore.busy() && !result.contains("\"ok\":true") && current.request.matches("(?s).*\"system\":\"(md|pce|psx|msx|apple2|dos)\".*"))
+					result = "{\"ok\":false,\"reason\":\"busy\",\"frames\":0}";
+				answer(current, result);
 				current = null;
 				next();
 			});

@@ -36,11 +36,11 @@
   const SAVE_WHY = T("이 기판은 에뮬레이터(MAME 0.244)에서 상태 저장을 지원하지 않습니다. 게임을 닫으면 진행이 남지 않습니다.");
 
   function create({root,host,onChange = () => {},onWarning = () => {}}) {
-    const lib = RetroLibrary;
+    const lib = RetroLibrary, writer = lib.automatic?.();
     const warn = message => { try { onWarning(message); } catch {} };
     const life = new AbortController();
     let game = null, opening = null, running = false, closing = null, disposed = false;
-    let muted = false, held = 0, line = Promise.resolve(), wantAudio = false;
+    let muted = false, held = 0, held2 = 0, line = Promise.resolve(), wantAudio = false; let speed = 1;
     const abortError = () => new DOMException(T("취소되었습니다."),'AbortError');
     const state = () => ({
       phase:disposed ? 'closed' : closing ? 'closing' : opening ? 'loading' :
@@ -66,7 +66,7 @@
     }
     // Keys go up on the board before the game stops; nothing stays held across pauses.
     function letGo() {
-      held = 0;
+      held = held2 = 0;
       input.clear();
       try { if (game?.session.state === 'running' || game?.session.state === 'paused') game.session.release(); } catch {}
     }
@@ -82,21 +82,29 @@
       if (document.hidden) return background();
       if (g.session.state !== 'running') return lost(g);
       const mask = input.sample() & g.mask, changed = mask ^ held;
-      if (changed) {
+      const two=(globalThis.VuvoPads?.mask(1)||0)&g.mask&~(K.L|K.R),diff=two^held2;
+      if (changed||diff) {
         try {
           for (const [bit,name] of MAP) if (changed & bit) g.session.press(name,!!(mask & bit));
+          for(const [bit,name] of MAP)if(diff&bit)
+            g.session.press(name==='coin1'?'coin2':name==='start1'?'start2':'p2'+name,!!(two&bit));
+          held2=two;
           held = mask;
         } catch (e) { return lost(g,e); }
       }
       const now = performance.now();
+      g.dirty = true;
       if (now >= g.nextSave) {
         g.nextSave = now+20000;
-        if (g.canSave) saveAuto(g).catch(report);
+        if (g.canSave && !g.writing) {
+          // Keep the next pause/exit save distinct from the running snapshot.
+          g.writing = serial(()=>persist(g,'auto',true)).catch(report).finally(()=>{g.writing=null;});
+        }
       }
     }
     function startClock() {
       if (!game || game.failed || running || document.hidden || disposed || opening || closing) return;
-      try { game.session.resume(); } catch (e) { return lost(game,e); }
+      try { game.session.resume(); game.session.setSpeed(speed); } catch (e) { return lost(game,e); }
       running = true;
       game.since = performance.now();
       root.focus({preventScroll:true});
@@ -111,28 +119,31 @@
       warn(T("아케이드 게임이 멈췄습니다. 저장된 기록은 그대로입니다. 목록으로 돌아가 다시 열어 주세요."));
       notify();
     }
-    async function persist(g,slot) {
+    async function persist(g,slot,periodic = false) {
       if (!g || game !== g) throw abortError();
       account(g);
       const auto = slot === 'auto';
       if (!g.row) throw new Error(T("게임 기록을 다시 열어 주세요. 기존 저장본을 보호했습니다."));
-      const write = g.canSave && (!auto || (!g.protected && !g.failed));
+      const write = g.canSave && (!auto || (g.dirty !== false && !g.protected && !g.failed));
       if (!write && !auto) throw new Error(SAVE_WHY);
       if (!write && !g.elapsed) return null;
       const elapsed = g.elapsed;
       try {
         let snap = null;
+        const offload = periodic && writer && write;
         if (write) {
           const state = await g.session.snapshot();
-          snap = {system:'arcade',engine:VERSION,romHash:g.id,checksum:await sha256(state),state,sram:new Uint8Array(0)};
+          snap = {system:'arcade',engine:VERSION,romHash:g.id,checksum:offload ? null : await sha256(state),state,sram:new Uint8Array(0)};
         }
-        const saved = await lib.record(g.row,elapsed,write ? slot : null,snap);
+        const saved = offload ? (await writer.save(g.row,elapsed,snap)).result :
+          await lib.record(g.row,elapsed,write ? slot : null,snap);
         g.row = saved.value;
         g.elapsed -= elapsed;
+        if (write && auto && !periodic) g.dirty = !saved.persistent;
         if (!saved.persistent && write) warn(T("이 저장본은 현재 탭에서만 사용할 수 있습니다."));
         return {slot:write ? slot : null,persistent:saved.persistent};
       } catch (e) {
-        if (auto) g.protected = true;
+        if (auto && (!periodic || e.code === 'CONFLICT')) g.protected = true;
         throw e;
       }
     }
@@ -152,6 +163,29 @@
       if (game.failed) throw new Error(T("멈춘 게임은 저장할 수 없습니다. 기존 저장본은 그대로입니다."));
       return queueSave(game,slot);
     }
+    // A moment of the running game, kept by the page: taken and gone back to without stopping it.
+    function live() {
+      const g = game;
+      if (!g || g.failed || opening || closing || disposed) throw new Error(T("실행 중인 게임이 없습니다."));
+      if (!g.canSave) throw new Error(SAVE_WHY);
+      return g;
+    }
+    async function mark() {
+      const g = live();
+      return serial(async () => {
+        if (g !== game) throw abortError();
+        return {system:'arcade',state:await g.session.snapshot(),sram:new Uint8Array(0)};
+      });
+    }
+    async function recall(copy) {
+      const g = live();
+      return serial(async () => {
+        if (g !== game) throw abortError();
+        await g.session.restore(copy.state);
+        g.dirty = true;
+        g.nextSave = performance.now()+20000;
+      });
+    }
     function pause() {
       if (opening) cancel();
       halt();
@@ -159,6 +193,11 @@
       const result = g && !closing && !g.failed ? saveAuto(g) : Promise.resolve(null);
       notify();
       return result;
+    }
+    // Before leaving, as in player.js.
+    async function settle() {
+      const done = await pause();
+      if (done?.slot && !done.persistent) throw new Error(T("저장 공간이 부족해 진행을 저장하지 못했습니다. 공간을 비우고 다시 시도하세요."));
     }
     function resume() {
       if (!game || game.failed || opening || closing || disposed || document.hidden) return;
@@ -182,7 +221,7 @@
     }
     for (const event of ['pointerdown','keydown']) listen(root,event,() => { if (game && wantAudio) resumeAudio(); });
 
-    function close() {
+    function close({keepFrame = false} = {}) {
       if (closing) return closing;
       cancel();
       halt();
@@ -191,8 +230,9 @@
         try { if (g?.row && !g.failed) return await persist(g,'auto'); }
         finally {
           try { g?.session.close(); } catch {}
+          writer?.close();
           game = null;
-          host.style.removeProperty('--frame-ratio');
+          if (!keepFrame) host.style.removeProperty('--frame-ratio');
         }
       }).finally(() => { closing = null; notify(); });
       notify();
@@ -206,7 +246,7 @@
     }
     async function prepare(cart,options,signal) {
       const slot = String(options.slot ?? 'auto');
-      if (options.restart === true) return {row:await lib.get(cart),backup:null};
+      if (options.restart === true) return {row:options.fromStart ? await lib.beforeStart(cart) : await lib.get(cart),backup:null};
       let loaded;
       try { loaded = await lib.load(cart,slot); }
       catch (e) { throw Object.assign(new Error(T("이어하기 실패 · 기존 저장은 유지됩니다. 처음부터 시작하거나 취소하세요.")),{code:'RESTORE',cause:e}); }
@@ -281,7 +321,7 @@
           const buttons = buttonsOf(entry.result.input?.buttons);
           const canSave = built.save === true;
           game = {entry,id:cart.id,name:cart.name,row:next,session,mask:maskOf(buttons),buttons,canSave,
-            elapsed:same ? old.elapsed : 0,protected:!!next.slots?.auto && (options.restart === true || String(options.slot ?? 'auto') !== 'auto') &&
+            elapsed:same ? old.elapsed : 0,protected:!!next.slots?.auto && (options.protectAuto || options.restart === true || String(options.slot ?? 'auto') !== 'auto') &&
               options.replaceAuto !== true,saves:new Map(),nextSave:performance.now()+20000,failed:false,problem:null,
             findings:session.findings(),example:!!entry.example};
           const c = session.canvas;
@@ -306,8 +346,9 @@
       if (!game || closing || disposed) return Promise.reject(new Error(T("실행 중인 게임이 없습니다.")));
       return start(game.entry,{...options,expected:{system:'arcade',id:game.id},slot:String(slot)});
     }
-    return Object.freeze({start,restore,cancel,save,pause,resume,close,dispose,state,
+    return Object.freeze({start,restore,cancel,save,mark,recall,pause,settle,resume,close,dispose,state,
       effect:value => { host.dataset.effect = value; },
+      speed(v) { speed = v; try { game?.session.setSpeed(v); } catch {} },
       mute:flag => { muted = !!flag; try { game?.session.setVolume(muted ? 0 : 1); } catch {} },
       unlockAudio:() => {
         if (disposed || closing || document.hidden) return false;

@@ -17,7 +17,7 @@
     button1:224,button2:226,button3:44,button4:225,button5:29,button6:27,
     start1:30,start2:31,coin1:34,coin2:35,service1:38,
     // Player 2 as in MAME 0.244 inpttype.ipp: R F D G for the stick, A S for buttons 1 and 2.
-    p2up:21,p2down:9,p2left:7,p2right:10,p2button1:4,p2button2:22});
+    p2up:21,p2down:9,p2left:7,p2right:10,p2button1:4,p2button2:22,p2button3:20,p2button4:26});
   // Packed files asked for by open() or loadCatalog(): bundle (or 'catalog') -> {info,factory,parts[],compiled}.
   // Only the engine of the last game opened stays compiled; a page that opens games from
   // several bundles in turn does not keep a large compiled engine for each.
@@ -238,8 +238,11 @@
       let alive = true, ready = false, paused = false, settled = false, failure = null, problem = null;
       const timeouts = new Set(), intervals = new Set(), listeners = [], log = [];
       const keys = new Set();
-      let frames = 0, audioFrames = 0, audioPeak = 0, audioSum = 0, audioCount = 0, raf = 0, last = 0, debt = 0;
-      const RealAudio = probe ? null : globalThis.AudioContext ?? globalThis.webkitAudioContext;
+      let frames = 0, audioFrames = 0, audioPeak = 0, audioSum = 0, audioCount = 0, raf = 0, last = 0, debt = 0, speed = 1;
+      let clockAt = performance.now(), clockFrom = clockAt;
+      const clock = () => clockFrom + (performance.now() - clockAt) * speed;
+      const nativeWait = probe ? null : nativeAudio();
+      const RealAudio = probe || nativeWait ? null : globalThis.AudioContext ?? globalThis.webkitAudioContext;
       let audio = null;
       try { audio = RealAudio ? new RealAudio({sampleRate:48000}) : null; } catch { try { audio = new RealAudio(); } catch {} }
       const gain = audio?.createGain();
@@ -254,17 +257,20 @@
       let soundAt = 0, lead = 0.08;
       const queued = new Set();
       // Native sound: messages are [int op][int rate][int16 stereo]; op 1 sound, 2 stop, 3 mute flag.
-      const nativeWait = probe ? null : nativeAudio();
+      let ticket = 0;
+      const app = globalThis.VuvoRetroEngine;
+      const end = () => { if (ticket) { const old = ticket; ticket = 0; app.audioEnd(old); } };
+      const mode = () => { if (ticket) app.audioMode(ticket,nativeMuted,speed > 1); };
       let port = null, nativeMuted = !(volume > 0);
       const send = (op,hz,h,at,n) => {
-        if (!port) return;
-        const buf = new ArrayBuffer(8 + (n ? n*4 : 0)), head = new Int32Array(buf,0,2);
-        head[0] = op; head[1] = Math.round(hz || 0);
-        if (n) new Int16Array(buf,8,n*2).set(h.subarray(at,at+n*2));
+        if (!port || !ticket || nativeMuted || op !== 1) return;
+        const buf = new ArrayBuffer(12 + (n ? n*4 : 0)), head = new Int32Array(buf,0,3);
+        head[2] = ticket; head[0] = op; head[1] = Math.round(hz || 0);
+        if (n) new Int16Array(buf,12,n*2).set(h.subarray(at,at+n*2));
         port.postMessage(buf,[buf]);
       };
       if (nativeWait) {
-        nativeWait.then(p => { if (!alive) return; port = p; send(3,nativeMuted ? 1 : 0); });
+        nativeWait.then(p => { if (!alive) return; port = p; mode(); });
         try { audio?.suspend(); } catch {}
       }
       function sound(h,at,n) {
@@ -273,7 +279,7 @@
         const now = audio.currentTime;
         // Far ahead (the game ran fast for a moment): drop this one frame only.
         if (queued.size >= 64 || soundAt > now+lead+0.15) return;
-        const buffer = audio.createBuffer(2,n,audio.sampleRate);
+        const buffer = audio.createBuffer(2,n,audio.sampleRate*speed);
         const l = buffer.getChannelData(0), r = buffer.getChannelData(1);
         for (let i = 0, k = at; i < n; i++, k += 2) { l[i] = h[k]/32768; r[i] = h[k+1]/32768; }
         const node = audio.createBufferSource();
@@ -383,6 +389,11 @@
           roms.length = 0;
         }],
         instantiateWasm(imports,receive) {
+          // MAME holds each game to its own refresh rate by this clock: fast forward makes the clock run
+          // twice as fast, so the game's rate doubles exactly. At normal speed it is the real clock.
+          for (const group of Object.values(imports)) for (const [k,f] of Object.entries(group)) {
+            if (typeof f === 'function' && /^\(?\(\)\s*=>\s*performance\.now\(\)\)?$/.test(String(f))) group[k] = clock;
+          }
           WebAssembly.instantiate(e.compiled,imports).then(inst => guard(receive,[inst,e.compiled]),fail);
           return {};
         },
@@ -417,7 +428,7 @@
         raf = requestAnimationFrame(now => {
           if (!alive) return;
           if (!paused) {
-            debt = Math.min(debt + (now - last) / (1000 / 60),3);
+            debt = Math.min(debt + (now - last) / (1000 / 60) * speed,3 * speed);
             // Apply the current inputs before *any* catch-up step. A separate animation
             // callback runs too late. The player may also pause or close on visibility loss.
             try {
@@ -431,7 +442,7 @@
       }
       function close() {
         if (!alive) return;
-        send(3,1); send(2);
+        end();
         alive = false;
         cancelAnimationFrame(raf);
         try { Module._mame_clear_keys?.(); } catch {}
@@ -494,8 +505,10 @@
           Module._mame_set_key(code,down ? 1 : 0);
         },
         release() { if (alive && ready) { keys.clear(); Module._mame_clear_keys(); } },
-        pause() { live(); paused = true; send(2); this.release(); status('paused',{}); },
-        resume() { live(); paused = false; last = performance.now(); debt = 0; soundAt = 0; status('running',{machine:game.machine}); },
+        pause() { live(); end(); paused = true; this.release(); status('paused',{}); },
+        resume() { live(); if (nativeWait && !ticket) ticket = app.audioBegin(nativeMuted,speed>1); paused = false; last = performance.now(); debt = 0; soundAt = 0; status('running',{machine:game.machine}); },
+        // 1, or 2 for fast forward: twice the frames, and their sound twice as fast.
+        setSpeed(v) { live(); clockFrom = clock(); clockAt = performance.now(); speed = v; debt = 0; mode(); },
         // Run exact frames while paused (tests, frame advance).
         advance(n = 1) { live(); if (!paused) throw new Error(T("일시정지한 뒤에만 한 장면씩 넘길 수 있습니다.")); for (let i = 0; i < n; i++) step(); },
         // A saved state is MAME's own machine state behind a header naming the exact game
@@ -557,10 +570,10 @@
         notices,findings,
         setVolume(v) {
           if (gain) gain.gain.value = Math.max(0,Math.min(1,Number(v) || 0));
-          if (nativeWait) { nativeMuted = !(Number(v) > 0); send(3,nativeMuted ? 1 : 0); }
+          if (nativeWait) { nativeMuted = !(Number(v) > 0); mode(); }
         },
         resumeAudio() {
-          if (nativeWait) { send(3,nativeMuted ? 1 : 0); return Promise.resolve(); }
+          if (nativeWait) { mode(); return Promise.resolve(); }
           return audio?.resume();
         },
         close

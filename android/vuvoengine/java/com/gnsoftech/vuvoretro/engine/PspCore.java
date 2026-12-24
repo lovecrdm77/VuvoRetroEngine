@@ -10,6 +10,7 @@ final class PspCore {
 	static native void begin();
 	/** PPSSPP has read its settings: put in what the play page needs. */
 	static native void settings();
+	static native void audio(boolean play);
 	static native void end();
 	/** JSON: phase (boot, ready, stopped, error), boots, paused, restoreFailed, menu, error, prefix, effect, quality, skip. */
 	static native String state();

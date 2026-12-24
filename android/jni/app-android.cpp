@@ -1,3 +1,7 @@
+#include "android/vuvoengine/psp-native/VuvoPsp.h"
+#include <atomic>
+#include <thread>
+#include <chrono>
 // This is generic code that is included in all Android apps that use the
 // Native framework by Henrik Rydgard (https://github.com/hrydgard/native).
 
@@ -118,6 +122,49 @@ struct JNIEnv {};
 #include "android/jni/PerformanceHint.h"
 
 AndroidAudioState *g_audioState;
+
+// Only the VuvoRetro PSP overlay controls its Oboe stream. Activity
+// resumes, state loads and route changes do not start sound on their own.
+namespace {
+std::atomic<unsigned> audioGeneration{0};
+std::atomic<bool> tailDone{true};
+std::mutex pspAudioLock;
+void mixPsp(short *b, int frames, int hz, void *user) {
+	static unsigned previous = 0;
+	static int left = 0, right = 0, fade = 0;
+	const unsigned id = audioGeneration.load();
+	if (id & 1u) {
+		NativeMix(b, frames, hz, user);
+		if (id == audioGeneration.load() && frames > 0) {
+			left = b[frames*2-2]; right = b[frames*2-1]; previous = id;
+			return;
+		}
+	}
+	const int length = std::max(1,hz*8/1000);
+	if (previous & 1u) { fade = length; previous = 0; }
+	for (int i=0;i<frames;i++) {
+		if (fade > 0) --fade;
+		b[2*i] = left * fade / length;
+		b[2*i+1] = right * fade / length;
+	}
+	if (!fade) tailDone.store(true);
+}
+void setPspSound(bool play) {
+	std::lock_guard<std::mutex> guard(pspAudioLock);
+	if (!g_audioState || !VuvoPsp::Active() || bool(audioGeneration.load() & 1u) == play) return;
+	tailDone.store(false);
+	++audioGeneration;
+	if (play) {
+		if (!AndroidAudio_Resume(g_audioState)) ++audioGeneration;
+	} else {
+		for (int i=0; i<36 && !tailDone.load(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		AndroidAudio_Pause(g_audioState);
+	}
+}
+}
+extern "C" JNIEXPORT void JNICALL Java_com_gnsoftech_vuvoretro_engine_PspCore_audio(JNIEnv *, jclass, jboolean play) {
+	setPspSound(play);
+}
 
 struct FrameCommand {
 	FrameCommand() = default;
@@ -917,7 +964,7 @@ extern "C" void Java_org_ppsspp_ppsspp_NativeApp_audioInit(JNIEnv *, jclass) {
 
 	INFO_LOG(Log::Audio, "NativeApp.audioInit() -- Using Oboe audio! frames/buffer: %i	 optimal sr: %i	 actual sr: %i", optimalFramesPerBuffer, optimalSampleRate, sampleRate);
 	if (!g_audioState) {
-		g_audioState = AndroidAudio_Init(&NativeMix, framesPerBuffer, sampleRate);
+		g_audioState = AndroidAudio_Init(VuvoPsp::Active() ? &mixPsp : &NativeMix, framesPerBuffer, sampleRate);
 	} else {
 		// A new activity while the native side kept running. The state is only shut down with it.
 		INFO_LOG(Log::Audio, "Audio state already initialized, keeping it");
@@ -953,7 +1000,7 @@ bool System_AudioRecordingIsAvailable() {
 
 extern "C" void Java_org_ppsspp_ppsspp_NativeApp_resume(JNIEnv *, jclass) {
 	INFO_LOG(Log::System, "NativeApp.resume() - begin");
-	AndroidAudio_Resume(g_audioState);
+	if (!VuvoPsp::Active()) AndroidAudio_Resume(g_audioState);
 
 	System_PostUIMessage(UIMessage::APP_RESUMED, bFirstResume ? "first" : "");
 
@@ -963,7 +1010,8 @@ extern "C" void Java_org_ppsspp_ppsspp_NativeApp_resume(JNIEnv *, jclass) {
 
 extern "C" void Java_org_ppsspp_ppsspp_NativeApp_pause(JNIEnv *, jclass) {
 	INFO_LOG(Log::System, "NativeApp.pause() - begin");
-	AndroidAudio_Pause(g_audioState);
+	if (VuvoPsp::Active()) setPspSound(false);
+	else AndroidAudio_Pause(g_audioState);
 	INFO_LOG(Log::System, "NativeApp.pause() - end");
 }
 

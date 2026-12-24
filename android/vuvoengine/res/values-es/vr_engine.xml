@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vr_engine_name">VuvoRetro Engine (Add-on)</string>
-    <string name="vr_engine_about">VuvoRetro Engine ejecuta los juegos que eliges en la aplicación VuvoRetro. Abre VuvoRetro y elige un juego.\n\nTus partidas guardadas están en esta aplicación. Antes de desinstalarla o cambiar de teléfono, haz abajo una copia en un solo archivo.\n\nSoftware libre bajo la GNU General Public License 3.0 o posterior. Motores: PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) y otros indicados en el código fuente.\nCódigo fuente: https://github.com/lovecrdm77/VuvoRetroEngine</string>
+    <string name="vr_engine_about">VuvoRetro Engine ejecuta los juegos que eliges en la aplicación VuvoRetro. Abre VuvoRetro y elige un juego.\n\nTus partidas guardadas están en esta aplicación. Antes de desinstalarla o cambiar de teléfono, haz abajo una copia en un solo archivo.\n\nSoftware libre bajo la GNU General Public License 3.0 o posterior. Motores: PPSSPP, PCSX ReARMed, blueMSX·AppleWin (GPL-2.0-or-later), bsnes, BlastEm, Geargrafx (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) y otros indicados en el código fuente.\nCódigo fuente: https://github.com/lovecrdm77/VuvoRetroEngine</string>
     <string name="vr_engine_need">VuvoRetro Engine es una aplicación complementaria de VuvoRetro y no permite jugar por sí sola. Usa el botón de abajo para instalar la aplicación gratuita VuvoRetro. Una vez instalada, solo tendrás que abrir VuvoRetro.</string>
     <string name="vr_engine_get">Instalar VuvoRetro</string>
     <string name="vr_engine_unsupported">Esta versión del motor aún no admite este tipo de juego.</string>
@@ -15,6 +15,7 @@
     <string name="vr_saves_restoring">Comprobando y restaurando partidas…</string>
     <string name="vr_saves_backed_up">La copia se ha guardado. Por seguridad, guarda otra en la nube o en otro dispositivo.</string>
     <string name="vr_saves_restored">Partidas restauradas.</string>
+    <string name="vr_saves_left">%d partidas se hicieron con otra versión y no se pudieron usar. Las que había en su lugar no han cambiado.</string>
     <string name="vr_saves_none">Aún no hay partidas que copiar.</string>
     <string name="vr_saves_not_backup">No es un archivo de copia de VuvoRetro o está dañado. Tus partidas no han cambiado.</string>
     <string name="vr_saves_playing">Hay un juego abierto. Ciérralo e inténtalo de nuevo.</string>

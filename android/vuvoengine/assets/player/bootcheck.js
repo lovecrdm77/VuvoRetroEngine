@@ -47,6 +47,7 @@
   // A read cartridge (RetroCarts.read) boots for up to 150 frames: three coloured screens, or a
   // screen that answers the virtual buttons, count as a start.
   async function cart(cart,entry,{signal}={}){
+    if(cart.system==='psx')return discs(cart,entry,{signal});
     if(signal?.aborted)throw stopped();
     if(!RetroEngines.inspect(cart.system)?.available)return {ok:false,reason:'engine'};
     const core=await RetroEngines.takeCartridge(cart,entry,{signal});
@@ -63,6 +64,30 @@
         if(frame>=12 && !(frame%4) && colored(v))shown++;
         if(responds(frame,v))return {ok:true,frames:frame};
         if(performance.now()-begin>20000)break;
+      }
+      return shown>=3 ? {ok:true,frames:frame} : {ok:false,reason:'screen',frames:frame};
+    }finally{
+      signal?.removeEventListener('abort',cancel);core.close();
+    }
+  }
+  // A PlayStation game takes far longer to its first picture: up to 40 seconds of play, 45 of real time.
+  async function discs(cart,entry,{signal}={}){
+    if(signal?.aborted)throw stopped();
+    if(!RetroEngines.inspect(cart.system)?.available)return {ok:false,reason:'engine'};
+    let core;
+    try{core=await RetroEngines.takeCartridge(cart,entry,{signal});}
+    catch(e){if(signal?.aborted)throw stopped();return {ok:false,reason:'header'};}
+    const cancel=()=>core.close();
+    signal?.addEventListener('abort',cancel,{once:true});
+    try{
+      let shown=0,frame=0;
+      const begin=performance.now();
+      for(frame=1;frame<=2400 && shown<3;frame++){
+        // Start now and then: some games wait on a plain screen first.
+        const v=await core.frame(frame>600 && frame%300<6 ? 8 : 0);
+        if(signal?.aborted)throw stopped();
+        if(frame>=30 && !(frame%10) && colored(v))shown++;
+        if(performance.now()-begin>45000)break;
       }
       return shown>=3 ? {ok:true,frames:frame} : {ok:false,reason:'screen',frames:frame};
     }finally{

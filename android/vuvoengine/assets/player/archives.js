@@ -82,6 +82,9 @@
       check(p <= stop);
     }
   }
+  // Cartridges of every machine, and the files of the home computers (msx-files.js, apple2-files.js).
+  const takes = (name,size) => RetroCarts.accepts(name,size) ||
+    !!globalThis.RetroComputers?.takes(name,size);
   function label(bytes,flags,attributes) {
     let path, warning;
     try {
@@ -102,7 +105,7 @@
     if (dir || parts.some(s => /^__MACOSX$/i.test(s)) || name.startsWith('._')) return;
     check(!/\.(zip|zipx|7z|rar|gz|tar|xz|bz2)$/i.test(name),T("중첩 압축은 지원하지 않습니다. {0}", [fallback]));
     // A label selects a member only. RetroCarts.scan validates its actual bytes.
-    if (RetroCarts.accepts(name)) return {name,warning};
+    if (takes(name)) return {name,warning};
   }
   function records({table:v,count,offset}) {
     let p = 0, packedTotal = 0, total = 0;
@@ -125,7 +128,7 @@
       const bytes = raw(v).subarray(p+46,p+46+n);
       const info = label(bytes,flags,u32(v,p+38));
       if (bytes[n-1] === 47) check(!size && !crc);
-      rows.push({info,version,flags,method,crc,packed,size,at,bytes});
+      rows.push({info:info && takes(info.name,size) ? info : undefined,version,flags,method,crc,packed,size,at,bytes});
       p = next;
     }
     check(p === v.byteLength && (count ? rows.some(r => !r.at) : offset === 0));
@@ -300,5 +303,22 @@
       live(signal);
     }
   }
-  globalThis.RetroArchives = Object.freeze({list,unpack});
+  // Stop the existing bounded decoder as soon as the header has arrived.
+  // Full CRC and identity verification still take place at launch.
+  async function prefix(item,length,signal){
+    const handle=handles.get(item);
+    check(handle&&length>0&&length<=0x10200&&length<=handle.r.size);
+    const reader=decoder(handle,signal),bytes=new Uint8Array(length);
+    try{
+      for(let pos=0;pos<length;){
+        live(signal);
+        const {done,value}=await reader.read();
+        check(!done&&value?.length);
+        const take=Math.min(length-pos,value.length);
+        bytes.set(value.subarray(0,take),pos);pos+=take;
+      }
+      return bytes;
+    }finally{await reader.cancel().catch(()=>{});reader.releaseLock?.()}
+  }
+  globalThis.RetroArchives = Object.freeze({list,unpack,prefix});
 })();

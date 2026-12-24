@@ -9,7 +9,7 @@ extern "C" {
 uint8_t* rom_ptr(uint32_t); int boot(int); int tick(uint32_t); double fps(); uint32_t frame_number();
 uint32_t* video_ptr(); int16_t* audio_ptr(); uint8_t* state_ptr(); uint32_t state_size();
 uint8_t* sram_ptr(); uint32_t sram_size(); int save(); int load(); int load_battery();
-void vr_unload(); uint32_t vr_shape();
+void vr_second(uint32_t); void vr_unload(); uint32_t vr_shape();
 }
 namespace {
 enum { Open = 1, Frame = 2, Save = 3, Load = 4, Reset = 5 };
@@ -37,8 +37,11 @@ std::vector<uint8_t> handle(const uint8_t* q, size_t n) {
   case Frame: {
     if(!running || len < 4) return fail();
     uint32_t mask = get32(p);
+    if(mask > 4095) return fail();
+    vr_second(len == 40 && get32(p + 4) == 0x32444150 ? get32(p + 8) : 0);
     int pairs = tick(mask);
-    if(pairs <= 0 || pairs > 2048) return fail();
+    // A valid video frame may be silent. Never copy an invalid PCM length.
+    if(pairs < 0 || pairs > 2048) pairs = 0;
     uint32_t shape = vr_shape(), lines = shape >> 8;
     bool wide = shape & 1, tall = shape & 2;
     uint32_t w = wide ? 512 : 256, h = tall ? lines * 2 : lines;
@@ -85,12 +88,31 @@ std::vector<uint8_t> handle(const uint8_t* q, size_t n) {
 }  // namespace
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_gnsoftech_vuvoretro_engine_NativeSnes_call(JNIEnv* env, jclass, jbyteArray request) {
+Java_com_gnsoftech_vuvoretro_engine_NativeSnes_call(JNIEnv* env, jclass, jbyteArray request, jobjectArray spare, jbyteArray sent) {
   jsize n = request ? env->GetArrayLength(request) : 0;
   std::vector<uint8_t> q(n);
   if(n) env->GetByteArrayRegion(request, 0, n, (jbyte*)q.data());
   auto r = handle(q.data(), q.size());
-  jbyteArray out = env->NewByteArray((jsize)r.size());
+  // Avoid a new large Android heap allocation on every frame. Exact
+  // lengths only: the PCM count and the picture shape can change.
+  jbyteArray out = nullptr;
+  if(n && q[0] == Frame && spare && r.size() >= 28 && r.size() <= 256*256*4) {
+    jsize free = -1;
+    for(jsize i = 0; i < env->GetArrayLength(spare); ++i) {
+      auto a = (jbyteArray)env->GetObjectArrayElement(spare, i);
+      if(!a) { if(free < 0) free = i; continue; }
+      if(!env->IsSameObject(a, sent) && env->GetArrayLength(a) == (jsize)r.size()) {
+        out = a; break;
+      }
+      env->DeleteLocalRef(a);
+    }
+    if(!out && free >= 0) {
+      out = env->NewByteArray((jsize)r.size());
+      if(!out) return nullptr;
+      env->SetObjectArrayElement(spare, free, out);
+    }
+  }
+  if(!out) out = env->NewByteArray((jsize)r.size());
   if(out) env->SetByteArrayRegion(out, 0, (jsize)r.size(), (const jbyte*)r.data());
   return out;
 }

@@ -646,7 +646,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 	}
 
 	@SuppressLint("InlinedApi")
-	private void updateSystemUiVisibility() {
+	protected void updateSystemUiVisibility() {
 		Window window = getWindow();
 		int orientation = getResources().getConfiguration().orientation;
 

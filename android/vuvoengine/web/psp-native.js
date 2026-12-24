@@ -27,7 +27,8 @@
 
   function create({root,host,stick,onChange = () => {},onWarning = () => {},onMenu = () => {}}) {
     if (here) document.documentElement.classList.add('psp');
-    let game = null, opening = false, running = false, closing = null, protect = false, failed = false;
+    let muted = false, revision = 0;
+    let game = null, opening = false, running = false, closing = null, protect = false, failed = false, kept = null;
     let last = '', point = [0,0], boots = 0;
     const state = () => ({phase:closing ? 'closing' : opening ? 'loading' : running ? 'playing' : game ? 'paused' : 'library',
       id:game?.id,system:game ? 'psp' : undefined,name:game?.name,autoProtected:protect,canSave:!!game && !failed,
@@ -44,7 +45,8 @@
     }
     function loop() {
       if (!running) return;
-      send(input.sample(),point[0],point[1]);
+      const [x,y]=VuvoPads.analog;
+      send(input.sample(),point[0]||x,point[1]||-y);
       requestAnimationFrame(loop);
     }
     function rest() {
@@ -91,6 +93,9 @@
         const r = host.getBoundingClientRect(), w = innerWidth, h = innerHeight;
         if (!game || r.width < 2 || r.height < 2 || !w || !h) return;
         const want = Math.min(r.width,r.height*480/272), whole = Math.min(w,h*480/272);
+        // The scenery (skins.css) leaves this part of the page open.
+        const x = r.left+(r.width-want)/2, tall = want*272/480, y = r.top+(r.height-tall)/2;
+        for (const [name,at] of [['--x1',x],['--y1',y],['--x2',x+want],['--y2',y+tall]]) root.style.setProperty(name,at.toFixed(2)+'px');
         app.pspPlace((r.left+r.width/2)/w,(r.top+r.height/2)/h,Math.min(1,want/whole));
       };
       new ResizeObserver(place).observe(host);
@@ -113,6 +118,8 @@
       },250);
     }
     function stopped() {
+      revision++;
+      app.pspAudio?.(false);
       if (!running) return;
       running = false;
       rest();
@@ -133,30 +140,41 @@
       }
     }
     function play() {
+      if (document.hidden || closing) return;
+      if (!muted) app.pspAudio?.(true);
       running = true;
+      kept = null;
       last = '';
       root.focus({preventScroll:true});
       requestAnimationFrame(loop);
     }
-    async function start(entry,{signal,onProgress,slot = 'auto',restart = false,replaceAuto = false} = {}) {
+    async function start(entry,{signal,onProgress,slot = 'auto',fromStart = false,restart = false,replaceAuto = false,protectAuto = false} = {}) {
       if (!here) throw new Error(T("PSP 게임은 VuvoRetro에서 다시 열어 주세요."));
       slot = String(slot);
+      const rev = ++revision;
+      app.pspAudio?.(false);
       opening = true;
       running = false;
       rest();
       notify();
       try {
         let s, notice = '';
-        if (!game) {
+        const fresh = !game;
+        if (fresh) {
           // The continue save, if there is one, is loaded by PPSSPP right after the start.
           s = await booted(signal,onProgress,0);
           game = {id:s.prefix || 'psp',name:entry.title || 'PSP'};
+          if (fromStart && slots().auto) {
+            if (s.restoreFailed) throw new Error(T('이어하기를 보관하지 못했습니다.'));
+            await answered(app.pspSlot('save','before'));
+          }
           if (s.restoreFailed && !restart) throw Object.assign(new Error(T("이어하기 실패 · 기존 저장은 유지됩니다. 처음부터 시작하거나 취소하세요.")),{code:'RESTORE'});
         }
         if (restart || failed && slot === 'auto' && !slots().auto) {
           await ask('reset');
           s = await booted(signal,onProgress,boots);
-        } else if (slot !== 'auto' || failed) {
+        } else if (slot !== 'auto' || failed || !fresh && slots().auto) {
+          // Also the continue save, once the game runs: it is an older moment the player asked for.
           if (!slots()[slot]) throw new Error(T("비어 있는 저장 칸입니다."));
           if (failed) { await ask('reset'); await booted(signal,onProgress,boots); }
           await ask('resume');
@@ -165,12 +183,15 @@
         }
         if (signal?.aborted) throw aborted();
         failed = false;
-        keep(!!slots().auto && (restart || slot !== 'auto') && !replaceAuto);
+        keep(!!slots().auto && (protectAuto || restart || slot !== 'auto') && !replaceAuto);
         if (protect) notice = T("기존 이어하기를 보호 중입니다. 진행 상황은 수동으로 저장해 주세요.");
         host.style.setProperty('--frame-ratio',String(272/480));
         opening = false;
-        await ask('resume');
-        play();
+        if (rev === revision && !closing && !document.hidden) {
+          await ask('resume');
+          if (rev === revision && !closing && !document.hidden) play();
+          else await ask('pause');
+        } else await ask('pause');
         notify();
         create.place?.();
         return {system:'psp',id:game.id,name:game.name,canSave:true,notice};
@@ -183,18 +204,35 @@
     }
     // The game stops at once; its continue save is written behind it.
     async function pause() {
+      revision++;
+      app.pspAudio?.(false);
       if (!game || closing || failed) return null;
       const was = running;
       running = false;
       rest();
       notify();
       await ask('pause');
-      if (was && !protect) answered(app.pspSlot('save','auto')).catch(() => onWarning(T("이어하기를 저장하지 못했습니다. 저장 공간을 확인하세요.")));
+      if (was && !protect) keepNow().catch(() => onWarning(T("이어하기를 저장하지 못했습니다. 저장 공간을 확인하세요.")));
       return null;
+    }
+    // Writes the continue save; kept is the promise of the last one, null when there is none to wait for.
+    function keepNow() { return kept = answered(app.pspSlot('save','auto')); }
+    // Before leaving: the game stands still and is saved, or this throws.
+    async function settle() {
+      if (!game || closing || failed) return;
+      // PPSSPP that no longer answers must not keep the player here: six seconds for all of it.
+      const all = pause().then(() => protect ? null : kept ?? keepNow());
+      all.catch(() => {});
+      try { await Promise.race([all,wait(6000).then(() => { throw new Error(); })]); }
+      catch {
+        kept = null;
+        throw new Error(T("이어하기를 저장하지 못했습니다. 저장 공간을 확인하세요."));
+      }
     }
     function resume() {
       if (!game || failed || opening || closing || running || document.hidden) return;
-      ask('resume').then(() => { if (!closing && !opening) { play(); notify(); } }).catch(report);
+      const rev = ++revision;
+      ask('resume').then(() => { if (rev === revision && !closing && !opening) { play(); notify(); } }).catch(report);
     }
     async function save(slot) {
       slot = String(slot);
@@ -203,17 +241,29 @@
       catch { throw new Error(T("저장하지 못했습니다. 저장 공간을 확인하세요.")); }
       return {slot,persistent:true};
     }
+    // Marks: moments to go back to, three files of PPSSPP's own and one for undoing the last return.
+    const MARKS = ['mark1','mark2','mark3'];
+    const live = () => { if (!game || opening || closing || failed) throw new Error(T("실행 중인 게임이 없습니다.")); };
+    const marks = () => { const s = slots(); return MARKS.filter(n => s[n]).sort((a,b) => s[a]-s[b]).map(slot => ({slot})); };
+    async function mark(spare) {
+      live();
+      const s = slots(), slot = spare ? 'markundo' : [...MARKS].sort((a,b) => (s[a] || 0)-(s[b] || 0))[0];
+      await answered(app.pspSlot('save',slot));
+      return {slot};
+    }
+    async function recall({slot}) {
+      live();
+      await answered(app.pspSlot('load',slot));
+    }
     function close() {
+      revision++;
+      if (here) app.pspAudio?.(false);
       closing ??= (async () => {
         running = false;
         rest();
         notify();
-        document.documentElement.classList.add('closing');
-        // Leaving always works, also when PPSSPP no longer answers.
-        if (game && !failed) await Promise.race([wait(6000),(async () => {
-          await ask('pause').catch(() => {});
-          if (!protect) await answered(app.pspSlot('save','auto')).catch(() => onWarning(T("이어하기를 저장하지 못했습니다. 저장 공간을 확인하세요.")));
-        })()]);
+        // Saved by settle() before. Leaving always works, also when PPSSPP no longer answers.
+        if (game && !failed) await Promise.race([wait(6000),ask('pause').catch(() => {})]);
       })();
       return closing;
     }
@@ -221,12 +271,20 @@
     const LOOKS = {fast:[1,1],normal:[2,0],sharp:[3,0]};
     const look = () => { const s = read(); return s.skip || s.quality === 1 ? 'fast' : s.quality >= 3 ? 'sharp' : 'normal'; };
     const setLook = async v => { const [quality,skip] = LOOKS[v]; await ask('quality',quality); await ask('skip',skip); };
-    return Object.freeze({start,pause,resume,save,close,state,cancel() {},
+    return Object.freeze({start,pause,settle,resume,save,mark,recall,marks,close,state,cancel() {},
       row:() => ({slots:Object.fromEntries(Object.entries(slots()).map(([k,at]) => [k,{savedAt:at}]))}),
       options:() => [{label:T("화질"),value:look(),set:v => setLook(v).catch(report),
         choices:[['fast',T("빠르게 (느린 폰)")],['normal',T("보통 (추천)")],['sharp',T("선명하게 (빠른 폰)")]]}],
       effect:v => { if (game) ask('effect',v).catch(report); },
-      mute:v => { if (here) ask('mute',v ? 1 : 0).catch(report); },
+      mute:v => {
+        muted = !!v;
+        if (here) {
+          if (muted) app.pspAudio?.(false);
+          ask('mute',muted ? 1 : 0).then(()=>{ if (!muted && running && !closing) app.pspAudio?.(true); }).catch(report);
+        }
+      },
+      // Kept by the app through a restart of the game.
+      speed:v => { if (here) ask('speed',v > 1 ? 2 : 1).catch(report); },
       unlockAudio:() => true});
   }
   globalThis.RetroPspNative = Object.freeze({here,create});

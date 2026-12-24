@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vr_engine_name">VuvoRetro Engine (Add-on)</string>
-    <string name="vr_engine_about">VuvoRetro Engineは、VuvoRetroアプリで選んだゲームを実行します。VuvoRetroを開いてゲームを選んでください。\n\nゲームのセーブデータはこのアプリにあります。アプリの削除や機種変更の前に、下から1つのファイルにバックアップしてください。\n\nGNU General Public License 3.0以降で配布するフリーソフトウェアです。エンジン: PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) など。全一覧はソースにあります。\nソースコード: https://github.com/lovecrdm77/VuvoRetroEngine</string>
+    <string name="vr_engine_about">VuvoRetro Engineは、VuvoRetroアプリで選んだゲームを実行します。VuvoRetroを開いてゲームを選んでください。\n\nゲームのセーブデータはこのアプリにあります。アプリの削除や機種変更の前に、下から1つのファイルにバックアップしてください。\n\nGNU General Public License 3.0以降で配布するフリーソフトウェアです。エンジン: PPSSPP, PCSX ReARMed, blueMSX·AppleWin (GPL-2.0-or-later), bsnes, BlastEm, Geargrafx (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) など。全一覧はソースにあります。\nソースコード: https://github.com/lovecrdm77/VuvoRetroEngine</string>
     <string name="vr_engine_need">VuvoRetro EngineはVuvoRetroの補助アプリです。このアプリだけではゲームをプレイできません。下のボタンから無料のVuvoRetroアプリをインストールしてください。インストール後はVuvoRetroを開くだけで利用できます。</string>
     <string name="vr_engine_get">VuvoRetroをインストール</string>
     <string name="vr_engine_unsupported">このエンジンのバージョンでは、まだ対応していない種類のゲームです。</string>
@@ -15,6 +15,7 @@
     <string name="vr_saves_restoring">セーブデータを確認して復元しています…</string>
     <string name="vr_saves_backed_up">バックアップファイルを保存しました。クラウドや別の端末にもコピーしておくと安心です。</string>
     <string name="vr_saves_restored">セーブデータを復元しました。</string>
+    <string name="vr_saves_left">セーブデータ %d 件は別のバージョンで作られたため使えず、戻しませんでした。その場所にあったセーブデータはそのままです。</string>
     <string name="vr_saves_none">バックアップするセーブデータはまだありません。</string>
     <string name="vr_saves_not_backup">VuvoRetroのバックアップファイルではないか、ファイルが壊れています。セーブデータは変更していません。</string>
     <string name="vr_saves_playing">ゲームが開いています。ゲームを閉じてから、もう一度お試しください。</string>

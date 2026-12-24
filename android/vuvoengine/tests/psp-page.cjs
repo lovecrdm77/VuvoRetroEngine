@@ -30,7 +30,7 @@ function pretend(setup) {
     done(id, what === 'load' && !t.slots[value] ? 'no:empty' : 'ok');
     return id;
   };
-  window.VuvoRetroEngine = {psp: () => true, snesNative: () => false, audioNative: () => false, haptic() {}, close() { t.closed = true; },
+  window.VuvoRetroEngine = {psp: () => true, coreNative: () => false, audioNative: () => false, haptic() {}, close() { t.closed = true; },
     pspState: () => { const {phase, boots, paused, restoreFailed, menu, error, quality, skip, effect} = t; t.menu = false;
       return JSON.stringify({phase, boots, paused, restoreFailed, menu, error, prefix: 'TEST00001_1.00', quality, skip, effect}); },
     pspSlots: () => JSON.stringify(t.slots), pspAsk: (w, v) => run(w, v), pspSlot: (w, s) => run(w, s),
@@ -60,6 +60,9 @@ function pretend(setup) {
   const playing = page => page.waitForFunction(() => !document.getElementById('console').hidden && document.getElementById('stopped').hidden && !document.getElementById('launch'), null, {timeout: 8000});
   const shot = (page, name) => shots && page.screenshot({path: path.join(shots, name + '.png')});
   const out = {};
+  // The settings are RetroChoices pickers: a button with its value, and a list in the dialog.
+  const picker = (page, label) => page.locator('#content .picker[aria-label^="' + label + ' ·"]');
+  const pick = async (page, label, value) => { await picker(page, label).click(); await page.locator('.pickList:not([hidden]) [role=option][value="' + value + '"]').click(); };
 
   // 1. First play, upright: opens, plays, the picture's place is told, buttons and stick reach the game.
   let page = await open();
@@ -95,7 +98,7 @@ function pretend(setup) {
 
   // 2. The menu: the same sheet, with the PSP's own section. Back closes it, then saves and leaves.
   await page.click('#menu');
-  await page.waitForSelector('#sheet[open] select');
+  await page.waitForSelector('#sheet[open] .picker');
   t = await page.t();
   assert.equal(t.paused, true);
   assert(t.slots.auto, 'continue save on pause');
@@ -103,13 +106,12 @@ function pretend(setup) {
   out.heads = heads;
   assert.equal(heads.length, 4);
   await shot(page, 'psp-menu');
-  const selects = page.locator('#content select');
-  assert.equal(await selects.nth(1).inputValue(), 'normal');
-  await selects.nth(1).selectOption('sharp');
+  assert.equal(await picker(page, '화질').evaluate(e => e.value), 'normal');
+  await pick(page, '화질', 'sharp');
   await page.waitForTimeout(250);
   assert.deepEqual((({quality, skip}) => [quality, skip])(await page.t()), [3, false]);
-  await selects.nth(1).selectOption('fast');
-  await selects.nth(0).selectOption('crt');
+  await pick(page, '화질', 'fast');
+  await pick(page, '화면 효과', 'crt');
   await page.waitForTimeout(250);
   t = await page.t();
   assert.deepEqual([t.quality, t.skip, t.effect], [1, true, 'crt']);
@@ -119,7 +121,7 @@ function pretend(setup) {
   await page.waitForFunction(() => window.__psp.slots['1']);
   await page.waitForFunction(() => document.getElementById('sheet').hidden);
   await page.click('#menu');
-  await page.waitForSelector('#sheet[open] select');
+  await page.waitForSelector('#sheet[open] .picker');
   await page.locator('#content .row').nth(1).locator('button').nth(1).click();
   await page.locator('.choices button').nth(1).click();
   await playing(page);
@@ -129,7 +131,7 @@ function pretend(setup) {
   assert.equal(t.keep, true);  // the continue save is kept after loading another slot
   // Back with the menu open closes only the menu.
   await page.click('#menu');
-  await page.waitForSelector('#sheet[open] select');
+  await page.waitForSelector('#sheet[open] .picker');
   await page.evaluate(() => VuvoRetroPlay.back());
   assert.equal(await page.evaluate(() => document.getElementById('sheet').hidden), true);
   assert.equal((await page.t()).closed, false);
@@ -152,18 +154,24 @@ function pretend(setup) {
   assert(t.log.includes('autoload'));
   assert.equal(t.keep, false);
   await page.evaluate(() => { window.__psp.menu = true; });  // a gamepad's menu button
-  await page.waitForSelector('#sheet[open] select');
+  await page.waitForSelector('#sheet[open] .picker');
   await page.evaluate(() => VuvoRetroPlay.back());
+  // The game goes on before it is left: only then is there something new to save.
+  await page.waitForFunction(() => window.__psp.log.at(-1) === 'resume' && !window.__psp.paused);
+  await page.waitForTimeout(150);
   await page.evaluate(() => VuvoRetroPlay.back());
   await page.waitForFunction(() => window.__psp.closed);
   t = await page.t();
-  assert.equal(t.log.at(-1), 'save:auto');
+  assert.deepEqual(t.log.slice(-2), ['save:auto', 'pause']);
+  assert.equal(t.log.filter(l => l === 'save:auto').length, 2, 'saved for the menu and once on the way out');
   out.errors2 = page.errors;
 
   // 4. A continue save that cannot be loaded: asks, starts over, keeps the old one.
   page = await open({slots: {auto: 5}, badAuto: true});
-  await page.waitForSelector('#sheet[open] .choices');
-  await page.locator('.choices button').nth(1).click();
+  // Again from the save, from the start, or out.
+  await page.waitForFunction(() => document.querySelectorAll('#sheet[open] #content button').length === 3);
+  await page.locator('#content button').nth(1).click();
+  await page.waitForFunction(() => window.__psp.log.at(-1) === 'resume');
   await playing(page);
   t = await page.t();
   assert(t.log.includes('reset') && t.keep === true && t.slots.auto === 5, JSON.stringify(t.log));
@@ -172,23 +180,36 @@ function pretend(setup) {
   page = await open({fail: true});
   await page.waitForSelector('#sheet[open] button.secondary');
   out.fail = await page.evaluate(() => document.getElementById('content').textContent.slice(0, 90));
-  await page.locator('#content button.secondary').click();
+  await page.locator('#content button.secondary').last().click();  // from the start, or out
   await page.waitForFunction(() => window.__psp.closed);
 
   // 6. The game stops by itself.
   page = await open();
   await playing(page);
   await page.evaluate(() => { window.__psp.phase = 'stopped'; });
-  await page.waitForFunction(() => !document.getElementById('notice').hidden);
+  await page.waitForFunction(() => document.querySelectorAll('#sheet[open] #content button').length === 3);  // again, from the start, or out
   await page.evaluate(() => VuvoRetroPlay.back());
   await page.waitForFunction(() => window.__psp.closed);
 
-  // 7. PPSSPP no longer answers: back still leaves.
+  // 7. PPSSPP no longer answers: it says the game was not saved, and leaving still works.
   page = await open();
   await playing(page);
   await page.evaluate(() => { window.VuvoRetroEngine.pspAnswer = () => ''; });
   await page.evaluate(() => VuvoRetroPlay.back());
-  await page.waitForFunction(() => window.__psp.closed, null, {timeout: 8000});
+  await page.waitForSelector('#sheet[open] button.danger', {timeout: 15000});
+  assert.equal((await page.t()).closed, false);
+  await page.locator('#content button.danger').click();
+  await page.waitForFunction(() => window.__psp.closed, null, {timeout: 12000});
+
+  // 8. The continue save chosen in the menu goes back to that moment.
+  page = await open({slots: {auto: 5}});
+  await playing(page);
+  await page.click('#menu');
+  await page.waitForSelector('#sheet[open] .picker');
+  await page.locator('#content .row').nth(0).locator('button').first().click();
+  await page.locator('.choices button').nth(1).click();
+  await page.waitForFunction(() => window.__psp.log.includes('load:auto'));
+  await playing(page);
 
   assert.deepEqual([...out.errors1, ...out.errors2], []);
   console.log(JSON.stringify(out));

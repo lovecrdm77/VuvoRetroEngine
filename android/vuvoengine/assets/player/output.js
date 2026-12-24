@@ -7,7 +7,19 @@
     const pixels = surface.getContext('2d',{alpha:false});
     if (!ctx || !pixels) throw new Error(T("화면을 준비할 수 없습니다."));
     canvas.style.objectFit = 'contain';
-    let mode = 'pixel', last, blend = false, prev = null, mixed = null;
+    let mode = 'pixel', last, blend = false, prev = null, mixed = null, shape = 0;
+    // A console's pixels are not square, and some games change how many there are: the picture then
+    // carries the shape it had on the TV (console.css .fit). Without one, its own size decides.
+    const canFit = !!globalThis.CSS?.supports?.('width','1cqw');
+    function fit(aspect) {
+      if (!canFit || aspect === shape) return;
+      shape = aspect;
+      const box = canvas.parentElement;
+      box?.classList.toggle('fit',!!shape);
+      box?.style.setProperty('--picture-shape',String(shape || 1));
+      canvas.style.objectFit = shape ? 'fill' : 'contain';
+      canvas.width = 0;  // the frame ratio below is set again
+    }
     // Handheld games draw shadows and see-through things by showing them every other frame and
     // letting the slow handheld screen mix the two; a phone shows that as flashing. Blending each
     // frame with the one before gives the steady half-shade the game meant (2026-12-18).
@@ -33,8 +45,9 @@
       const image = new ImageData(rgba,w,h);
       const crt = mode === 'crt';
       const scale = crt ? 2 : 1;
+      fit(frame.aspect > 0 ? Math.round(frame.aspect*1000)/1000 : 0);
       if (canvas.width !== w*scale || canvas.height !== h*scale) {
-        canvas.parentElement?.style.setProperty('--frame-ratio',String(h/w));
+        canvas.parentElement?.style.setProperty('--frame-ratio',String(shape ? 1/shape : h/w));
         canvas.width = w*scale;
         canvas.height = h*scale;
       }
@@ -50,7 +63,7 @@
         ctx.fillStyle = 'rgba(0,0,0,0.28)';
         for (let y = 1; y < h*2; y += 2) ctx.fillRect(0,y,w*2,1);
       }
-      last = {width:w,height:h,rgba:blend ? rgba.slice() : rgba};
+      last = {width:w,height:h,aspect:frame.aspect,rgba:blend ? rgba.slice() : rgba};
     }
     function effect(value) {
       if (!['pixel','smooth','crt'].includes(value)) throw new Error(T("화면 효과 오류"));
@@ -73,7 +86,7 @@
     // In the VuvoRetro Engine app the sound goes to an Android AudioTrack (NativeAudio.java): a
     // WebView only offers a 3 ms device buffer (breaks up on a busy phone) or 170 ms (late).
     const app = globalThis.VuvoRetroEngine;
-    let native = false, port = null, portWait = null;
+    let native = false, port = null, portWait = null, quick = false;
     try { native = !!app?.audioNative?.(); } catch {}
     function nativePort() {
       portWait ??= new Promise(resolve => {
@@ -88,11 +101,20 @@
       });
       return portWait;
     }
+    let ticket = 0;
+    function start() {
+      if (native && !ticket) {
+        nativePort();
+        ticket = app.audioBegin(muted,quick);
+      }
+    }
+    function mode() { if (ticket) app.audioMode(ticket,muted,quick); }
     function nativeSend(op,hz,pcm) {
+      if (!ticket) return;
       if (!port) return;
-      const n = pcm ? pcm.length : 0, buf = new ArrayBuffer(8+n*2), head = new Int32Array(buf,0,2);
-      head[0] = op; head[1] = Math.round(hz || 0);
-      if (n) new Int16Array(buf,8,n).set(pcm);
+      const n = pcm ? pcm.length : 0, buf = new ArrayBuffer(12+n*2), head = new Int32Array(buf,0,3);
+      head[2] = ticket; head[0] = op; head[1] = Math.round(hz || 0);
+      if (n) new Int16Array(buf,12,n).set(pcm);
       port.postMessage(buf,[buf]);
     }
     // Lead time grows when the queue runs dry (slow phones, WebView frame hiccups)
@@ -104,7 +126,7 @@
     let lead = MIN_LEAD, dryAt = 0, drift = 0;
     const sources = new Set();
     function stop() {
-      if (native) nativeSend(2);
+      if (ticket) { const old = ticket; ticket = 0; app.audioEnd(old); }
       for (const node of sources) {
         node.onended = null;
         node.stop();
@@ -115,7 +137,7 @@
     }
     function close() {
       stop();
-      if (native) nativeSend(3,1);
+
       const old = ctx;
       ctx = null;
       if (old && old.state !== 'closed') old.close().catch(() => {});
@@ -126,7 +148,7 @@
       if (muted || (navigator.userActivation?.isActive === false && !globalThis.VuvoRetroEngine)) return false;
       if (native) {
         await nativePort();
-        nativeSend(3,muted ? 1 : 0);
+        mode();
         return !muted;
       }
       try {
@@ -149,6 +171,7 @@
         nativeSend(1,hz,pcm);
         return;
       }
+      if (quick) hz *= 2;
       if (muted || !ctx || ctx.state !== 'running' || !pcm.length) return;
       const n = pcm.length/2;
       if (!Number.isFinite(hz) || hz <= 0 || n/hz > 0.15 || !Number.isInteger(n)) return;
@@ -198,7 +221,8 @@
       left = pcm[pcm.length-2];
       right = pcm[pcm.length-1];
     }
-    return {unlock,stop,close,mute(value) { muted = !!value; if (native) nativeSend(3,muted ? 1 : 0); if (muted) stop(); },
+    // Twice the sound in the same time (fast forward): played twice as fast.
+    return {unlock,start,stop,close,fast(on) { quick = !!on; mode(); },mute(value) { muted = !!value; if (native) mode(); else if (muted) stop(); },
       push(frame) {
         try { play(frame); }
         catch { close(); warn(T("소리 재생 오류입니다. 화면만 계속 재생합니다.")); }

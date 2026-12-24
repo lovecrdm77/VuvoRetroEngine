@@ -1,10 +1,13 @@
 (() => {
   'use strict';
   // Private to the library. Changes run synchronously inside one IDB
-  // transaction. A temporary overlay never gets replayed onto newer data.
+  // transaction. A temporary overlay never gets replayed onto newer data: once
+  // there is room again it is written only over the very record it was made from.
   function create(warn) {
     let db, tail = Promise.resolve(), limited = false;
-    const overlay = new Map(), cache = new Map();
+    const overlay = new Map(), cache = new Map(), seen = new Map();
+    const mark = row => row ? row.tag+'|'+Object.entries(row.slots).map(([k,v]) => k+':'+v.revision).sort().join() : '';
+    const note = (key,row) => { if (key.startsWith('g:') && !overlay.has(key)) seen.set(key,mark(row)); };
     function temporary() {
       if (!limited) warn(T("저장 공간이 부족하거나 제한되었습니다. 변경은 이 탭에만 남고 이전 기록이 안 보일 수 있습니다."));
       limited = true;
@@ -19,7 +22,10 @@
           (globalThis.location?.protocol==='file:' && /(?:^| )VuvoRetroShell\/1(?: |$)/.test(globalThis.navigator?.userAgent||''));
         const req = indexedDB.open(native?'VuvoRetro':'VuvoRetroArcade',1);
         let ended = false;
-        const timer = setTimeout(fail,3000);
+        // Desktop renders the folder independently of this background read. Let
+        // IndexedDB finish creating the store even on a slow first start. A timer
+        // here used to abort a valid upgrade and report it as a storage failure.
+        const timer = globalThis.Desktop ? null : setTimeout(fail,3000);
         function fail() {
           ended = true;
           clearTimeout(timer);
@@ -56,18 +62,19 @@
       };
       check();
       const listing = !keys;
-      let result, fault, disk = false;
+      let result, fault, disk = false, held = [];
       function compute(rows) {
         try {
           if (listing) {
             if (rows) {
               cache.clear();
-              for (const row of rows) cache.set(row.key,row);
+              for (const row of rows) { cache.set(row.key,row); note(row.key,row); }
             }
             for (const [k,v] of overlay) remember(k,v);
             return change([...cache.values()]);
           }
           return change(keys.map((k,i) => {
+            if (rows) note(k,rows[i]);
             if (overlay.has(k)) return overlay.get(k);
             if (rows) remember(k,rows[i]);
             return rows ? rows[i] : cache.get(k);
@@ -92,9 +99,15 @@
           reads[reads.length-1].onsuccess = () => {
             try {
               check();
-              result = compute(listing ? reads[0].result : reads.map(r => r.result));
-              if (!write || keys.some(k => overlay.has(k))) return;
-              for (const [k,v] of result.changes) {
+              const rows = listing ? reads[0].result : reads.map(r => r.result);
+              result = compute(rows);
+              if (!write) return;
+              const game = keys.findIndex(k => k.startsWith('g:'));
+              if (keys.some(k => overlay.has(k))) {
+                if (game < 0 || seen.get(keys[game]) !== mark(rows[game])) return;
+                held = [...overlay].filter(([k]) => k === keys[game] || k.startsWith('s:'+keys[game]+':'));
+              }
+              for (const [k,v] of [...held,...result.changes]) {
                 if (v == null) store.delete(k);
                 else store.put(v,k);
               }
@@ -116,18 +129,25 @@
       check();
       if (write) {
         if (!disk) temporary();
+        else {
+          for (const [k] of held) overlay.delete(k);
+          if (!overlay.size) limited = false;
+        }
         for (const [k,v] of result.changes) {
           if (!disk) overlay.set(k,v);
+          else note(k,v);
           remember(k,v);
         }
       }
       return {value:result.value,persistent:write ? disk : !limited};
     }
-    return (keys,change,write = false,signal) => {
+    const run = (keys,change,write = false,signal) => {
       const pending = tail.then(() => perform(keys,change,write,signal));
       tail = pending.then(() => {},() => {});
       return pending;
     };
+    run.canFork = () => !limited && !overlay.size;
+    return run;
   }
   globalThis.RetroStorage = Object.freeze({create});
 })();

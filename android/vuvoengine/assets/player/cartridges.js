@@ -199,14 +199,21 @@
 
   // Header recognition. A filename is a hint, never a path or executable input.
   const HEADER = 0x150;
-  const consoleTypes = Object.freeze({nds:'nds',nes:'nes',sfc:'snes',smc:'snes',fig:'snes',swc:'snes',sms:'sms',gg:'gg'});
+  const consoleTypes = Object.freeze({nds:'nds',nes:'nes',sfc:'snes',smc:'snes',fig:'snes',swc:'snes',sms:'sms',gg:'gg',
+    md:'md',gen:'md',smd:'md',pce:'pce',sgx:'pce'});
   const extension = name => /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase();
   // Folder picks and ZIP members are only candidates. Never use a relative
   // path, and always scan the selected File before offering a cartridge.
-  function accepts(name) {
+  // Most .md files are notes (README.md): with a size, only a cartridge's size counts as a game.
+  const note = (name,size) => size !== undefined && /\.md$/i.test(name) && (size < 0x10000 || size % 512 !== 0);
+  function accepts(name,size) {
+    if (note(name,size)) return false;
     const ext = extension(name);
     return Object.hasOwn(consoleTypes,ext) || /^(gba|agb|gb|gbc|zip)$/.test(ext);
   }
+  // A .bin can be anything. Only a loose file of a Mega Drive cartridge's size is looked into, and
+  // only its "SEGA" mark makes it a game; inside a ZIP the name is not enough (arcade chips are .bin).
+  const looseBin = (name,size) => extension(name) === 'bin' && size >= 0x10000 && size <= 0x1000000 && size % 512 === 0;
   async function filterFiles(files,{signal,onProgress} = {}) {
     const accepted = [];
     for (let i = 0; i < files.length; i++) {
@@ -216,7 +223,7 @@
         if (i) await new Promise(resolve => setTimeout(resolve,0));
         if (signal?.aborted) throw cancelled();
       }
-      if (accepts(files[i].name)) accepted.push(files[i]);
+      if (accepts(files[i].name,files[i].size) || looseBin(files[i].name,files[i].size)) accepted.push(files[i]);
     }
     if (signal?.aborted) throw cancelled();
     return accepted;
@@ -500,6 +507,38 @@
     return {system,format:'TMR SEGA',region,headerOffset,romOffset:0,warnings:[]};
   }
 
+  // Mega Drive: "SEGA" at 0x100 (some games put a space before it). A Super Magic Drive copier file
+  // (.smd) has a 512-byte header and keeps each 16 KiB block as odd bytes, then even bytes.
+  function mdHeader(b,size,ext) {
+    const copier = size % 0x4000 === 512 && b.length >= 0x4200 && (ext === 'smd' || b[8] === 0xaa && b[9] === 0xbb);
+    if (size < 512 || ext === 'smd' && !copier) throw fail('MD_SIZE',T("메가드라이브 파일의 크기가 올바르지 않습니다. 파일이 잘렸는지 확인하세요."));
+    if (size > 0x1000000+512) throw fail('MD_SIZE',T("지원하는 게임 용량을 넘었습니다."));
+    let head = b;
+    if (copier) {
+      head = new Uint8Array(0x400);
+      for (let i = 0; i < 0x200; i++) { head[2*i] = b[0x2200+i]; head[2*i+1] = b[0x200+i]; }
+    }
+    const text = (at,n) => Array.from(head.subarray(at,at+n),v => v >= 32 && v < 127 ? String.fromCharCode(v) : ' ').join('').replace(/\s+/g,' ').trim();
+    const machine = text(0x100,16);
+    if (/^SEGA ?(32X|PICO)/.test(machine)) throw fail('MD_MACHINE',T("32X와 피코 게임은 지원하지 않습니다."));
+    const warnings = magic(head,0x100,'SEGA') || magic(head,0x101,'SEGA') ? [] : [T("메가드라이브 게임 표시(SEGA)가 없습니다."),T("직접 만든 홈브루인지 확인한 뒤 열어 주세요.")];
+    return {system:'md',format:copier ? 'SMD' : 'MD',romOffset:copier ? 512 : 0,warnings,
+      gameTitle:warnings.length ? '' : text(0x150,48) || text(0x120,48),code:warnings.length ? '' : text(0x183,11)};
+  }
+  // PC Engine HuCards have no header. The size is whole 8 KiB banks (a copier may add 512 bytes) and
+  // the first bank ends with the start address, in the E000-FFFF page. American cards are often
+  // dumped with the bits of every byte in reverse order.
+  function pceHeader(b,size,ext) {
+    const romOffset = size % 0x2000;
+    if (romOffset !== 0 && romOffset !== 512 || size-romOffset < 0x2000) {
+      throw fail('PCE_SIZE',T("PC 엔진 파일의 크기가 올바르지 않습니다. 파일이 잘렸는지 확인하세요."));
+    }
+    if (size > 0x800000+512) throw fail('PCE_SIZE',T("지원하는 게임 용량을 넘었습니다."));
+    const high = b[romOffset+0x1fff];
+    const warnings = high >= 0xe0 && high < 0xff || (high & 7) === 7 && high !== 0xff ? [] : [T("직접 만든 홈브루인지 확인한 뒤 열어 주세요.")];
+    return {system:'pce',format:ext === 'sgx' ? 'SuperGrafx' : 'HuCard',romOffset,warnings};
+  }
+
   function checksum(b,start,end,seed) {
     for (let i = start; i < end; i++) seed -= b[i];
     return (seed & 255) === b[end];
@@ -585,14 +624,14 @@
   }
   // These formats are indivisible, even during explicit GB/GBA bundle
   // exploration. Validate a bounded prefix before walking the exact range.
-  async function inspectConsole(s,job) {
-    const system = consoleTypes[s.ext];
+  async function inspectConsole(s,job,system = consoleTypes[s.ext]) {
     const limit = system === 'snes' ? 0x10200 : system === 'nes' ? 64 : 0x8000;
     const b = await chunk(s,0,Math.min(limit,s.size),job);
     if (container(b,s.ext) === 'zip') throw mismatch('ZIP');
     if (system !== 'nes' && magic(b,0,'NES\x1a')) throw mismatch('NES');
     const info = system === 'nds' ? RetroNds.header(b,s.size) : system === 'nes' ? nesHeader(b,s.size) :
-      system === 'snes' ? snesHeader(b,s.size) : segaHeader(b,s.size,s.ext);
+      system === 'snes' ? snesHeader(b,s.size) : system === 'md' ? mdHeader(b,s.size,s.ext) :
+      system === 'pce' ? pceHeader(b,s.size,s.ext) : segaHeader(b,s.size,s.ext);
     const sums = [];
     const {partialChecksum,...fields} = info;
     const observe = partialChecksum == null ? null : (data,start) => {
@@ -631,6 +670,10 @@
     let at = 0, previous;
     await job.progress('scan',0,s.size);
     if (!builtin && Object.hasOwn(consoleTypes,s.ext)) return inspectConsole(s,job);
+    if (!builtin && looseBin(s.name,s.size)) {
+      const b = await chunk(s,0x100,16,job);
+      if (magic(b,0,'SEGA') || magic(b,1,'SEGA')) return inspectConsole(s,job,'md');
+    }
     while (at < s.size) {
       const left = s.size - at;
       const head = await chunk(s,at,Math.min(HEADER,left),job);
@@ -765,11 +808,44 @@
       return inspect({file,size:file.size,name},job,true);
     });
   }
+  // A game the core reads itself (PlayStation discs): the entry holds only the short text that
+  // names its content, so its ID, saves and checks work like a cartridge's.
+  function disc(name,system,text) {
+    return request({},async job => {
+      const file = new File([text],String(name || system));
+      const s = {file,size:file.size,name:file.name,hint:null,ext:null,modified:file.lastModified,bundle:false};
+      const proof = await extend(new Uint8Array(32),await chunk(s,0,s.size,job),job);
+      return entry(s,{kind:'cartridge',system,offset:0,size:s.size,method:'slice',warnings:[],exclusions:[]},proof);
+    });
+  }
   // The picked file behind a checked entry, so the Android app can hand that same file to the
   // VuvoRetro Engine app. Entries without a picked file (built-in demos) have none.
   function source(item) {
     const ref = refs.get(item);
     return ref?.s?.file ? {file:ref.s.file,bundle:!!ref.s.bundle} : null;
   }
-  globalThis.RetroCarts = Object.freeze({scan,scanBuiltin,read,accepts,filterFiles,source});
+  // A folder entry must have a plausible hardware header. Manual imports
+  // retain the separate homebrew warnings and full verification.
+  async function libraryHeader(b,size,name){
+    const ext=extension(name);
+    if(ext==='gb'||ext==='gbc'){
+      if(b.length<HEADER||!checksum(b,0x134,0x14d,-25))return null;
+      const capacity=gbLength(b[0x148]);
+      if(!capacity||size<capacity||size>0x800000)return null;
+      const logo=new Uint8Array(await crypto.subtle.digest('SHA-256',b.subarray(0x104,0x134)));
+      if(Array.from(logo,v=>v.toString(16).padStart(2,'0')).join('')!=='daf4cabdc852baa0291849203f0b41fd0b4ecd58e0d7aff4a509f5de4d7f9a2e')return null;
+      return (b[0x143]&128)?'gbc':'gb';
+    }
+    if(ext==='gba'||ext==='agb'){
+      const at=branch(b);
+      return b.length>=192&&at>=0&&at<size&&b[178]===150&&checksum(b,160,189,-25)?'gba':null;
+    }
+    const system=ext==='bin'?'md':consoleTypes[ext];
+    if(!system)return null;
+    const info=system==='nds'?RetroNds.header(b,size):system==='nes'?nesHeader(b,size):
+      system==='snes'?snesHeader(b,size):system==='md'?mdHeader(b,size,ext):
+      system==='pce'?pceHeader(b,size,ext):segaHeader(b,size,ext);
+    return ((system==='md'||system==='pce')&&info.warnings?.length)?null:system;
+  }
+  globalThis.RetroCarts = Object.freeze({libraryHeader,scan,scanBuiltin,disc,read,accepts,looseBin,filterFiles,source});
 })();

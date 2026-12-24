@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vr_engine_name">VuvoRetro Engine (Add-on)</string>
-    <string name="vr_engine_about">VuvoRetro Engine führt die Spiele aus, die du in der App VuvoRetro auswählst. Öffne VuvoRetro und wähle ein Spiel.\n\nDeine Spielstände liegen in dieser App. Sichere sie unten in einer einzigen Datei, bevor du die App deinstallierst oder das Handy wechselst.\n\nFreie Software unter der GNU General Public License 3.0 oder neuer. Engines: PPSSPP (GPL-2.0-or-later), bsnes (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) und weitere, die im Quellcode aufgeführt sind.\nQuellcode: https://github.com/lovecrdm77/VuvoRetroEngine</string>
+    <string name="vr_engine_about">VuvoRetro Engine führt die Spiele aus, die du in der App VuvoRetro auswählst. Öffne VuvoRetro und wähle ein Spiel.\n\nDeine Spielstände liegen in dieser App. Sichere sie unten in einer einzigen Datei, bevor du die App deinstallierst oder das Handy wechselst.\n\nFreie Software unter der GNU General Public License 3.0 oder neuer. Engines: PPSSPP, PCSX ReARMed, blueMSX·AppleWin (GPL-2.0-or-later), bsnes, BlastEm, Geargrafx (GPL-3.0-or-later), MAME (GPL-2.0-or-later), mGBA (MPL-2.0) und weitere, die im Quellcode aufgeführt sind.\nQuellcode: https://github.com/lovecrdm77/VuvoRetroEngine</string>
     <string name="vr_engine_need">VuvoRetro Engine ist eine Begleit-App für VuvoRetro. Mit dieser App allein kannst du keine Spiele spielen. Installiere über die Schaltfläche unten die kostenlose App VuvoRetro. Danach musst du nur noch VuvoRetro öffnen.</string>
     <string name="vr_engine_get">VuvoRetro installieren</string>
     <string name="vr_engine_unsupported">Diese Engine-Version unterstützt diese Spielart noch nicht.</string>
@@ -15,6 +15,7 @@
     <string name="vr_saves_restoring">Spielstände werden geprüft und wiederhergestellt…</string>
     <string name="vr_saves_backed_up">Die Sicherungsdatei ist gespeichert. Bewahre zur Sicherheit eine weitere Kopie in der Cloud oder auf einem anderen Gerät auf.</string>
     <string name="vr_saves_restored">Deine Spielstände sind wiederhergestellt.</string>
+    <string name="vr_saves_left">%d Spielstände stammen aus einer anderen Version und konnten nicht verwendet werden. Die Spielstände an ihrer Stelle sind unverändert.</string>
     <string name="vr_saves_none">Es gibt noch keine Spielstände zum Sichern.</string>
     <string name="vr_saves_not_backup">Das ist keine VuvoRetro-Sicherungsdatei, oder sie ist beschädigt. Deine Spielstände wurden nicht geändert.</string>
     <string name="vr_saves_playing">Ein Spiel ist geöffnet. Schließe es und versuche es erneut.</string>
