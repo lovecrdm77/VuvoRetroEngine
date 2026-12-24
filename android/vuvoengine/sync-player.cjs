@@ -59,6 +59,46 @@ function audio(pairs) {`);
             break;
           }
           case 'reset': m._mgbawasm_set_keys(0);`, 1);
+  // Master System and Game Gear: cartridges.js takes files whose TMR SEGA mark is wrong or missing, as many real
+  // cartridges have it. The core asks for a right one when it starts and for a size that is a power of two, so it
+  // gets both here; the mark goes back to the file's own bytes before the first instruction runs.
+  {
+    const q = t => JSON.stringify(t).slice(1, -1);
+    const from = s.indexOf(q('const segaSizes = [256,512,1024')), to = s.indexOf(q("  segaHeader(bytes,bytes.length,system);\n  return bytes;\n}"), from);
+    const slot = s.indexOf(q('function prepareRom(bytes,system) {'), from);
+    if (from < 0 || slot < from || to < slot || s.indexOf('RetroEngines.register("totalsms"', to) < 0) throw Error('runtime.js: the SMS worker changed');
+    s = s.slice(0, from) + q(`const segaSizes = [256,512,1024,0,0,0,0,0,0,0,8,16,32,48,64,128];
+let mark = null;
+`) + s.slice(slot, to) + q(`  const size = bytes.length;
+  if (size < 8192 || size > definition.maxRom) throw fail('SEGA_SIZE','지원하지 않는 게임 용량입니다.');
+  let full = segaSizes.includes(size/1024) ? size : 8192;
+  while (full < size) full *= 2;
+  let rom = bytes;
+  if (full !== size) {
+    rom = new Uint8Array(full);
+    for (let i = 0; i < full; i += size) rom.set(bytes.subarray(0,Math.min(size,full-i)),i);
+  }
+  const at = Math.min(full,32768)-16, own = rom.slice(at,at+16), region = own[15] >>> 4;
+  const named = magic(own,0,'TMR SEGA') && (system === 'gg' ? region >= 5 && region <= 7 : region === 3 || region === 4);
+  const flags = (named ? region : system === 'gg' ? 7 : 4) << 4 | segaSizes.indexOf(full/1024);
+  mark = null;
+  if (!named || own[15] !== flags) {
+    const put = Uint8Array.from('TMR SEGA',c => c.charCodeAt(0)), fits = own.slice();
+    fits.set(put); fits[15] = flags;
+    mark = {at,own,fits,step:full,end:Math.max(full,65536)};
+  }
+  return rom;
+}`) + s.slice(to + q("  segaHeader(bytes,bytes.length,system);\n  return bytes;\n}").length);
+    const sms = s.indexOf(q('let mark = null;')), end = s.indexOf('RetroEngines.register("totalsms"', sms);
+    let part = s.slice(sms, end);
+    const change = (a, b) => { if (part.split(q(a)).length !== 2) throw Error('runtime.js: the SMS worker has no ' + a.slice(0, 40)); part = part.replace(q(a), () => q(b)); };
+    change('.set(image);', `.set(image);
+  if (mark) view(m,m.rom_ptr(image.length)+mark.at,16).set(mark.fits);`);
+    change("=== 1,'카트리지를 시작할 수 없습니다.');", `=== 1,'카트리지를 시작할 수 없습니다.');
+  // A small cartridge was repeated up to 64 KiB by the start, with the mark.
+  if (mark) for (let at = mark.at; at < mark.end; at += mark.step) view(m,m.rom_ptr(image.length)+at,16).set(mark.own);`);
+    s = s.slice(0, sms) + part + s.slice(end);
+  }
   fs.writeFileSync(path.join(out, 'runtime.js'), s);
   copied.push('runtime.js');
 }

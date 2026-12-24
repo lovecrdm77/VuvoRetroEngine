@@ -282,6 +282,16 @@ body.inGame {overflow:hidden;background:#090e16}
 #console.six [data-key="A"] {grid-area:a}
 #console.six [data-key="B"] {grid-area:b}
 #console.six [data-key="R"] {grid-area:c}
+/* A row of buttons rises to the right, the way the thumb lies: the left one is the lowest on every machine
+   (owner 2026-12-25), also where 1 stands on the left. */
+#console:is(.sega,.arcade:not(.diamond)) .actions [data-key="A"] {margin:25% 0 0}
+#console:is(.sega,.arcade:not(.diamond)) .actions [data-key="B"] {margin:0 0 25%}
+#console.arcade[data-buttons="1"] .actions [data-key="A"] {margin:0}
+#console:is(.six,.arcade.diamond) .actions button {position:relative}
+#console:is(.six,.arcade.diamond) .actions :is([data-key="A"],[data-key="X"]) {top:calc(var(--key)*.07)}
+#console.arcade.diamond .actions :is([data-key="B"],[data-key="Y"]),
+#console.six .actions :is([data-key="R"],[data-key="L"]) {top:calc(var(--key)*-.07)}
+#console.arcade:is([data-buttons="5"],[data-buttons="6"]) .actions :is([data-key="B"],[data-key="Y"]) {top:0} /* button 6 lies right above */
 /* A word on a round button (ESC on the MSX) is written smaller than a letter. */
 #console .wing .actions button.word {font-size:.8rem;letter-spacing:0}
 

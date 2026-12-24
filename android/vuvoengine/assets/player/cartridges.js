@@ -484,27 +484,27 @@
     return (mirroredSum(sums.slice(0,n)) + copies*mirroredSum(tail)) & 0xffff;
   }
 
-  // TMR SEGA occupies the final 16 bytes of the first 8/16/32 KiB
-  // respectively. Both machines use this signature and share size codes.
-  const segaSizes = [256,512,1024,0,0,0,0,0,0,0,8,16,32,48,64,128];
-  const segaSlots = [0x1ff0,0x3ff0,0x7ff0];
+  // Master System and Game Gear. "TMR SEGA" stands in the last 16 bytes of the first 8/16/32 KiB, with a code for
+  // the machine and the size. Only the start program of some consoles read it, so real cartridges carry a wrong
+  // size there, many have no mark at all, and homebrew tools write one code for both machines. The extension
+  // therefore names the machine and the file itself the size; the mark is kept as what the file says of itself.
+  const segaSlots = [0x7ff0,0x3ff0,0x1ff0];
   function segaHeader(b,size,ext) {
-    const headerOffset = Math.min(size,32768)-16;
-    if (size < 8192 || !magic(b,headerOffset,'TMR SEGA')) {
-      throw fail('SEGA_HEADER',T("TMR SEGA 헤더의 위치가 잘못되었거나 파일이 잘렸습니다."));
-    }
-    if (segaSlots.some(at => at !== headerOffset && magic(b,at,'TMR SEGA'))) {
-      throw fail('SEGA_CONFLICT',T("TMR SEGA 헤더가 여러 위치에 있어 기종과 용량을 확정할 수 없습니다."));
-    }
-    const flags = b[headerOffset+15], region = flags >>> 4;
-    const system = region === 3 || region === 4 ? 'sms' : region >= 5 && region <= 7 ? 'gg' : null;
-    if (!system) throw fail('SEGA_SYSTEM',T("마스터 시스템·게임기어 기종 코드가 올바르지 않습니다."));
-    if (system !== ext) throw mismatch(system.toUpperCase());
-    const expected = segaSizes[flags&15]*1024;
-    if (!expected) throw fail('SEGA_SIZE',T("지원하지 않는 TMR SEGA 용량 코드입니다."));
-    if (size < expected) throw fail('TRUNCATED',T("TMR SEGA 헤더에 표시된 용량보다 파일이 짧습니다."));
-    if (size !== expected) throw fail('SEGA_SIZE',T("TMR SEGA 헤더의 용량과 실제 길이가 다릅니다."));
-    return {system,format:'TMR SEGA',region,headerOffset,romOffset:0,warnings:[]};
+    const bad = () => fail('SEGA_HEADER',T("TMR SEGA 헤더의 위치가 잘못되었거나 파일이 잘렸습니다."));
+    if (size < 8192 || size % 8192) throw bad();
+    if (size > 1024*1024) throw fail('SEGA_SIZE',T("지원하는 게임 용량을 넘었습니다."));
+    const headerOffset = segaSlots.find(at => at+16 <= size && magic(b,at,'TMR SEGA')) ?? -1;
+    if (headerOffset < 0 && (!segaStart(b) || header(b,null,true))) throw bad();
+    return {system:ext,format:headerOffset < 0 ? 'ROM' : 'TMR SEGA',region:headerOffset < 0 ? 0 : b[headerOffset+15] >>> 4,
+      headerOffset,romOffset:0,warnings:[]};
+  }
+  // Without the mark: the Z80 starts at the first byte, nearly always by closing interrupts (DI, IM 1) or with a jump.
+  function segaStart(b) {
+    if (b.every(v => v === b[0])) return false;
+    let i = 0;
+    while (i < 16 && b[i] === 0) i++;
+    const head = b.subarray(i,i+8);
+    return head.includes(0xf3) || head.some((v,n) => v === 0xed && head[n+1] === 0x56) || [0xc3,0x18,0x31,0x3e,0x21,0xaf,0xed].includes(head[0]);
   }
 
   // Mega Drive: "SEGA" at 0x100 (some games put a space before it). A Super Magic Drive copier file
